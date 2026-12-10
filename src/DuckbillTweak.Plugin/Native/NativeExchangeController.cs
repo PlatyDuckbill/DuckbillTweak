@@ -26,6 +26,7 @@ internal sealed unsafe class NativeExchangeController : IDisposable
     private readonly NativeTreeFilter nativeFilter;
     // ShopExchangeCurrency only: addon fields resolved from KR instructions in the running game (NativeCode).
     private readonly ExchangeCurrencyLayout? layout;
+    private readonly ExchangeItemLayout? itemLayout;
     private CheckboxNode? missing;
     private CheckboxNode? consumables;
     private TextButtonNode? calculate;
@@ -48,10 +49,11 @@ internal sealed unsafe class NativeExchangeController : IDisposable
         addon->RootNode->Height == (name == "InclusionShop" ? 586 : CurrencyShop ? 528 : 556) && addon->GetNodeById(ListId) is not null;
 
     public NativeExchangeController(string name, MerchantService merchants, NativeCurrencyAddon currency, IPluginLog log, IAddonLifecycle lifecycle,
-        ExchangeCurrencyLayout? layout = null)
+        ExchangeCurrencyLayout? layout = null, ExchangeItemLayout? itemLayout = null)
     {
         if (name == "ShopExchangeCurrency" && layout is null) throw new ArgumentNullException(nameof(layout));
-        this.name = name; this.merchants = merchants; this.currency = currency; this.log = log; this.layout = layout;
+        if (name == "ShopExchangeItem" && itemLayout is null) throw new ArgumentNullException(nameof(itemLayout));
+        this.name = name; this.merchants = merchants; this.currency = currency; this.log = log; this.layout = layout; this.itemLayout = itemLayout;
         collisions = new(lifecycle, name);
         nativeFilter = new(collisions);
         controller = new AddonController { AddonName = name, OnUpdate = Update, OnFinalize = Detach,
@@ -147,7 +149,7 @@ internal sealed unsafe class NativeExchangeController : IDisposable
         {
             var shop = AgentShop.Instance();
             if (shop is null || shop->AddonId != addon->Id || shop->ItemReceive is null ||
-                (!CurrencyShop && shop->ItemReceiveCount != sourceCount) || shop->ItemReceiveCount is < 0 or > 1000 ||
+                shop->ItemReceiveCount is < 1 or > 1000 ||
                 shop->ItemCost is null || shop->ItemCostCount != shop->ItemReceiveCount * 3)
             {
                 var reason = shop is null ? "agent unavailable" : $"agentMatch={shop->AddonId == addon->Id}; source={sourceCount}; receive={shop->ItemReceiveCount}; cost={shop->ItemCostCount}";
@@ -158,6 +160,7 @@ internal sealed unsafe class NativeExchangeController : IDisposable
             // Currency exchange tabs expose a subset of AgentShop. Use the game's own
             // row -> compact page entry -> item identity mapping, never row == agent index.
             var sources = Enumerable.Range(0, sourceCount).ToArray();
+            var rewardIndices = new int[sourceCount];
             if (CurrencyShop && !TryMapCurrencyRows(addon, list, shop, layout!, sources, out var mappingFailure))
             {
                 var reason = "currency tab mapping: " + mappingFailure;
@@ -165,7 +168,6 @@ internal sealed unsafe class NativeExchangeController : IDisposable
                 lastReadFailure = reason;
                 return false;
             }
-            lastReadFailure = null;
             var observations = new List<ExchangeObservation>();
             for (var i = 0; i < shop->ItemReceiveCount; i++)
             {
@@ -182,13 +184,29 @@ internal sealed unsafe class NativeExchangeController : IDisposable
             }
             var shopName = ReadShopName(shop);
             var resolved = merchants.ResolveNativePage(shopName, observations);
+            if (!CurrencyShop)
+            {
+                if (!TryMapItemRows(addon, list, itemLayout!, observations, resolved, out var itemRows, out var itemFailure))
+                {
+                    var reason = "item exchange mapping: " + itemFailure;
+                    if (lastReadFailure != reason) log.Information("{Shop} snapshot waiting: {Reason}", name, reason);
+                    lastReadFailure = reason;
+                    return false;
+                }
+                for (var row = 0; row < sources.Length; row++)
+                {
+                    sources[row] = itemRows![row].SourceIndex;
+                    rewardIndices[row] = itemRows[row].RewardIndex;
+                }
+            }
+            lastReadFailure = null;
             // One NPC can open several exchange lists. Page membership, native shop identity
             // and currency IDs distinguish them independently of stock or selected quantity.
             var membership = new List<string>();
             for (var i = 0; i < shop->ItemReceiveCount; i++)
                 membership.Add($"{shop->ItemReceive[i].ItemId}:{shop->ItemCost[i * 3].ItemId}:{shop->ItemCost[i * 3 + 1].ItemId}:{shop->ItemCost[i * 3 + 2].ItemId}");
             var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(shopName + ":" + string.Join(";", membership.Order(StringComparer.Ordinal)))));
-            key = $"exchange:{merchants.View.NpcId}:{digest}:{string.Join(',', sources)}";
+            key = $"exchange:{merchants.View.NpcId}:{digest}:{string.Join(',', sources.Select((source, row) => $"{source}/{rewardIndices[row]}"))}";
             var offers = new List<Offer>();
             var balances = new Dictionary<CurrencyKey, long>();
             var ownedItems = new HashSet<uint>();
@@ -209,18 +227,30 @@ internal sealed unsafe class NativeExchangeController : IDisposable
                         if (native.Resolved && prices.Any(price => price.Resolved && price.Key == native.Key)) balances[native.Key] = cost.OwnedItemCount;
                     }
                 }
+                var exchange = resolved[i];
+                var rewards = exchange?.Rewards is { } bundle
+                    ? bundle.Select(reward => merchants.NativeReward(reward.RawItemId, reward.Quantity)).ToArray()
+                    : [exchange is null ? null : merchants.NativeReward(item.ItemId, exchange.Quantity, prices)];
+                var complete = rewards.Length > 0 && rewards.All(reward => reward is not null);
+                var rewardIds = complete ? rewards.Select(reward => reward!.Item.Id).ToArray() : [id];
                 var nativeOwned = item.OwnedItemCount;
-                // This native row describes one reward. Other catalog offers are not part of it.
+                // Only the primary reward has a native owned count. Inspect bundle companions separately.
                 var owned = merchants.ItemOwnership(item.ItemId, nativeOwned) == Ownership.Owned;
-                var hideOwned = owned && merchants.CanHideOwned(item.ItemId);
-                var supply = merchants.IsExcludedSupply(item.ItemId);
+                var hideOwned = complete && rewardIds.All(rewardId => merchants.CanHideOwned(rewardId) &&
+                    (rewardId == id ? owned : merchants.ItemOwnership(rewardId) == Ownership.Owned));
+                var supply = complete && rewardIds.All(merchants.IsExcludedSupply);
                 if (owned) ownedItems.Add(id);
-                rows.Add(new(rowIndex, item.ItemId, item.ItemIconId, merchants.ItemDisplayName(item.ItemId),
-                    string.Join(" / ", prices.Select(price => $"{price.Name} ×{price.Quantity:N0}")), item.OwnedItemCount.ToString("N0"), hideOwned, key, nativeFilter.IsEnabled(list, rowIndex), supply, hideOwned || supply));
-                if (resolved[i] is { } exchange && merchants.NativeReward(item.ItemId, exchange.Quantity, prices) is { } reward)
-                    offers.Add(merchants.DisplayedOffer($"{key}:{rowIndex}", [reward], prices, nativeFilter.IsEnabled(list, rowIndex)));
+                var shownItem = rewardIndices[rowIndex] == 0 ? item.ItemId : exchange!.Rewards![rewardIndices[rowIndex]].RawItemId;
+                rows.Add(new(rowIndex, shownItem, merchants.Icon(shownItem), merchants.ItemDisplayName(shownItem),
+                    string.Join(" / ", prices.Select(price => $"{price.Name} ×{price.Quantity:N0}")),
+                    rewardIndices[rowIndex] == 0 ? item.OwnedItemCount.ToString("N0") : "미확인", hideOwned, key, nativeFilter.IsEnabled(list, rowIndex), supply,
+                    complete && rewardIds.All(rewardId => merchants.IsExcludedSupply(rewardId) || merchants.CanHideOwned(rewardId) &&
+                        (rewardId == id ? owned : merchants.ItemOwnership(rewardId) == Ownership.Owned))));
+                // The sword and shield are two native rows for one exchange. Publish its price once.
+                if (complete && rewardIndices[rowIndex] == 0)
+                    offers.Add(merchants.DisplayedOffer($"{key}:{rowIndex}", rewards.Select(reward => reward!).ToArray(), prices, nativeFilter.IsEnabled(list, rowIndex)));
             }
-            merchants.PublishDisplayedShop(addon->Id, key, offers, balances, ownedItems, rows.Count);
+            merchants.PublishDisplayedShop(addon->Id, key, offers, balances, ownedItems, sources.Distinct().Count());
             return true;
         }
         var agent = AgentInclusionShop.Instance();
@@ -277,6 +307,44 @@ internal sealed unsafe class NativeExchangeController : IDisposable
         }
         merchants.PublishDisplayedShop(addon->Id, key, inclusionOffers, inclusionBalances, inclusionOwned, rows.Count);
         return true;
+    }
+
+    private static bool TryMapItemRows(AtkUnitBase* addon, AtkComponentList* list, ExchangeItemLayout layout,
+        IReadOnlyList<ExchangeObservation> page, IReadOnlyList<ResolvedExchange?> resolved,
+        out IReadOnlyList<ExchangeRowReference>? mapping, out string failure)
+    {
+        mapping = null; failure = "native item value layout unavailable";
+        if (addon->AtkValues is null || addon->AtkValuesCount <= 4 ||
+            addon->AtkValues[3].Type is not (AtkValueType.UInt or AtkValueType.Int) ||
+            addon->AtkValues[4].Type is not (AtkValueType.UInt or AtkValueType.Int)) return false;
+        var capacity = addon->AtkValues[3].UInt;
+        if (capacity is 0 or > 128 || page.Count > capacity || addon->AtkValues[4].UInt != page.Count ||
+            layout.ItemIdValue + 2 * capacity > addon->AtkValuesCount) return false;
+        var tree = (AtkComponentTreeList*)list;
+        var rows = new List<ExchangeDisplayRow>();
+        var compactCount = 0;
+        for (var index = 0; index < tree->Items.Count; index++)
+        {
+            var row = tree->Items[index].Value;
+            failure = $"row {index}: unsupported item payload";
+            if (row is null || row->UIntValues.LongCount != 3 || row->UIntValues.First is null ||
+                row->UIntValues[0] != 0 || row->UIntValues[1] >= page.Count || row->UIntValues[2] > 1) return false;
+            var entry = row->UIntValues[1];
+            var source = ((uint*)((byte*)addon + layout.MapOffset))[entry];
+            if (source >= page.Count) return false;
+            var reward = row->UIntValues[2];
+            ref var value = ref addon->AtkValues[layout.ItemIdValue + source + reward * capacity];
+            failure = $"row {index}: native reward ID unavailable";
+            if (value.Type is not (AtkValueType.UInt or AtkValueType.Int) || value.UInt == 0) return false;
+            rows.Add(new(entry, reward, value.UInt));
+            compactCount = Math.Max(compactCount, (int)entry + 1);
+        }
+        var compactSources = new int[compactCount];
+        for (var index = 0; index < compactCount; index++)
+            compactSources[index] = (int)((uint*)((byte*)addon + layout.MapOffset))[index];
+        mapping = ExchangeRowMap.Match(page, resolved, compactSources, rows);
+        failure = mapping is null ? "compact map/reward IDs/bundle completeness mismatch" : "";
+        return mapping is not null;
     }
 
     private static bool TryMapCurrencyRows(AtkUnitBase* addon, AtkComponentList* list, AgentShop* shop, ExchangeCurrencyLayout layout,

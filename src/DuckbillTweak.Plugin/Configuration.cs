@@ -14,6 +14,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool PvpBubbles { get; set; }
     public bool MerchantTools { get; set; }
     public bool LootRolls { get; set; }
+    public bool PartyFinderPreview { get; set; }
+    public int PartyFinderPreviewVersion { get; set; }
     /// <summary>Master switch for the combo/positional FlyText (settings "측후·콤보 표시").</summary>
     public bool PositionalFlyText { get; set; }
 

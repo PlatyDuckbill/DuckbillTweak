@@ -11,6 +11,7 @@ using DuckbillTweak.Plugin.Food;
 using DuckbillTweak.Plugin.Loot;
 using DuckbillTweak.Plugin.Native;
 using DuckbillTweak.Plugin.Shops;
+using DuckbillTweak.Plugin.Social;
 using KamiToolKit;
 
 namespace DuckbillTweak.Plugin;
@@ -67,6 +68,8 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private bool toolkitInitialized;
     private bool disposed;
     private FeatureStatuses? featureStatuses;
+    private readonly IPartyFinderGui partyFinderGui;
+    private PartyFinderPreview? partyFinderPreview;
     private string pvpContractReason = "", exchangeContractReason = "";
     private bool exchangeContractAvailable;
 
@@ -98,16 +101,21 @@ public sealed class Plugin : IAsyncDalamudPlugin
             : !nativeEmoteStatus.Available ? new(FeatureState.ContractUnavailable, nativeEmoteStatus.Diagnostic)
             : nativeEmoteStatus.HasFailure ? new(FeatureState.HudPartial, nativeEmoteStatus.Diagnostic)
             : new(nativeEmoteStatus.WaitingSlot ? FeatureState.HudFull : FeatureState.Ready));
-        Volatile.Write(ref featureStatuses, new(foodStatus, positionalStatus, pvpStatus, shopStatus, lootStatus, emoteStatus, emoteHudStatus, Environment.TickCount64));
+        var finderStatus = Status(config.PartyFinderPreview, () => partyFinderPreview is null ? new(FeatureState.InitializationFailed)
+            : !partyFinderPreview.Available ? new(FeatureState.ContractUnavailable, partyFinderPreview.Diagnostic)
+            : conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] ? new(FeatureState.ExcludedArea)
+            : partyFinderPreview.ObservationFailed ? new(FeatureState.ObservationFailed, partyFinderPreview.Diagnostic) : new(FeatureState.Ready));
+        Volatile.Write(ref featureStatuses, new(foodStatus, positionalStatus, pvpStatus, shopStatus, lootStatus, emoteStatus, emoteHudStatus, finderStatus, Environment.TickCount64));
     }
 
     public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commands, IDataManager data,
         IUnlockState unlocks, IGameInventory inventory, IClientState client, IPlayerState player,
         ICondition conditions, ITargetManager target, IGameGui gameGui, IFramework framework,
         IPluginLog log, IChatGui chat, IPartyList party, IAddonEventManager events, IAddonLifecycle addonLifecycle, IContextMenu contextMenu,
-        IGameInteropProvider interop, IFlyTextGui flyText, IObjectTable objects, ISigScanner scanner, IToastGui toast, ITextureProvider textures)
+        IGameInteropProvider interop, IFlyTextGui flyText, IObjectTable objects, ISigScanner scanner, IToastGui toast, ITextureProvider textures, IPartyFinderGui partyFinderGui)
     {
         this.scanner = scanner;
+        this.partyFinderGui = partyFinderGui;
         this.toast = toast;
         this.pluginInterface = pluginInterface; this.commands = commands; this.framework = framework;
         this.client = client; this.log = log; this.gui = gameGui; this.party = party; this.events = events;
@@ -130,7 +138,10 @@ public sealed class Plugin : IAsyncDalamudPlugin
         config.ThemeDepth = GameThemePalette.NormalizeDepth(config.ThemeDepth);
         config.ThemeTransparency = GameThemePalette.NormalizeTransparency(config.ThemeTransparency);
         config.UiLanguage = config.UiLanguage == "en" ? "en" : "ko";
-        if (MigratePositionalDisplay(config)) pluginInterface.SavePluginConfig(config);
+        // The read-only implementation starts disabled even if the withdrawn event-based build was enabled.
+        var migrateChatPreview = config.PartyFinderPreviewVersion != 1;
+        if (migrateChatPreview) { config.PartyFinderPreview = false; config.PartyFinderPreviewVersion = 1; }
+        if (MigratePositionalDisplay(config) || migrateChatPreview) pluginInterface.SavePluginConfig(config);
         merchants = new(data, unlocks, inventory, client, player, conditions, target, gameGui, framework, log, config, pluginInterface);
         try { loot = new(chat, data, client, player, party, framework, config, log); }
         catch { merchants.Dispose(); throw; }
@@ -146,8 +157,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
             var environment = await Task.Run(NativeEnvironment.Inspect, cancellationToken);
             log.Information("{Environment}", environment.Diagnostic);
             var code = await Task.Run(() => NativeRuntimeCode.Inspect(scanner), cancellationToken);
-            pvpContractReason = code.Pvp.Reason; exchangeContractReason = code.Exchange.Reason;
-            exchangeContractAvailable = code.Exchange.Available;
+            pvpContractReason = code.Pvp.Reason;
+            exchangeContractReason = $"ShopExchangeCurrency: {code.Exchange.Reason}; ShopExchangeItem: {code.ExchangeItem.Reason}";
+            exchangeContractAvailable = code.Exchange.Available && code.ExchangeItem.Available;
             log.Information("Native code contract: PvpBubbles={Pvp} ({PvpReason}); ShopExchangeCurrency={Exchange} ({ExchangeReason})",
                 code.Pvp.Available, code.Pvp.Reason, code.Exchange.Available, code.Exchange.Reason);
             toolkitInitialized = true;
@@ -162,12 +174,18 @@ public sealed class Plugin : IAsyncDalamudPlugin
                 lootPopup = new NativeLootAddon(loot, config) { InternalName = "DuckbillTweakRolls", Title = "입찰 현황", Size = new Vector2(420, 420) };
                 shop = new(merchants, currency, log, addonLifecycle);
                 exchanges.Add(new("InclusionShop", merchants, currency, log, addonLifecycle));
-                exchanges.Add(new("ShopExchangeItem", merchants, currency, log, addonLifecycle));
+                if (code.ExchangeItem.Value is { } itemLayout)
+                    exchanges.Add(new("ShopExchangeItem", merchants, currency, log, addonLifecycle, itemLayout: itemLayout));
+                else log.Warning("ShopExchangeItem tools disabled: {Reason}", code.ExchangeItem.Reason);
+                log.Information("ShopExchangeItem code contract: {Available} ({Reason})", code.ExchangeItem.Available, code.ExchangeItem.Reason);
                 // The compact row map, page count, records and selected tab are addon fields read from KR instructions.
                 if (code.Exchange.Value is { } layout) exchanges.Add(new("ShopExchangeCurrency", merchants, currency, log, addonLifecycle, layout));
                 else log.Warning("ShopExchangeCurrency tools disabled: {Reason}", code.Exchange.Reason);
                 lootInteraction = new(events, addonLifecycle, contextMenu, gui, config, lootPopup, log);
                 bubbleOrder = new(framework, client, log);
+                try { partyFinderPreview = new(partyFinderGui, framework, client, playerState, conditions, gui, data, config, log,
+                    code.ChatText, interop, code.PartyFinderQuery); }
+                catch (Exception exception) { log.Error(exception, "Read-only Party Finder preview initialization failed; other features remain active"); }
                 emoteFollow = new(contextMenu, framework, objects, client, targets, conditions, data, chat, log, config, Save);
                 try
                 {
@@ -281,6 +299,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         var appearance = settings?.ResolveAppearance() ?? (Brightness: config.ThemeBrightness, Depth: config.ThemeDepth, Transparency: config.ThemeTransparency);
         using var theme = new ThemeScope(ThemeScope.IsLight(config.Theme), appearance.Brightness, appearance.Depth, appearance.Transparency);
         windows.Draw();
+        partyFinderPreview?.Draw();
     }
     private void OpenSettings() => _ = framework.Run(() => { if (!disposed && settings is not null) settings.IsOpen = true; });
     private void OnCommand(string command, string arguments)
@@ -324,12 +343,20 @@ public sealed class Plugin : IAsyncDalamudPlugin
         pluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
         pluginInterface.UiBuilder.OpenMainUi -= OpenSettings;
         foreach (var command in registeredCommands) commands.RemoveHandler(command);
+        if (partyFinderPreview is { } finder)
+        {
+            await framework.Run(finder.BeginShutdown);
+            // Let an ordinary in-flight reply drain before removing its receiver hook on a dev reload.
+            // A bounded ID-only handoff covers replies arriving after the next instance has loaded.
+            var until = Environment.TickCount64 + 2000;
+            while (finder.TransportPending && Environment.TickCount64 < until) await Task.Delay(50);
+        }
         await framework.Run(() =>
         {
 #if DEBUG
             probe.Dispose(); emoteProbe.Dispose(); emoteSync.Dispose();
 #endif
-            positional?.Dispose(); emoteFollow?.Dispose(); nativeEmoteStatus?.Dispose(); emoteStatus?.Dispose(); foodReadyCheck?.Dispose(); food?.Dispose(); bubbleOrder?.Dispose(); bubbles?.Dispose(); lootInteraction?.Dispose(); shop?.Dispose();
+            partyFinderPreview?.Dispose(); positional?.Dispose(); emoteFollow?.Dispose(); nativeEmoteStatus?.Dispose(); emoteStatus?.Dispose(); foodReadyCheck?.Dispose(); food?.Dispose(); bubbleOrder?.Dispose(); bubbles?.Dispose(); lootInteraction?.Dispose(); shop?.Dispose();
             foreach (var exchange in exchanges) exchange.Dispose();
             merchants.Dispose(); loot.Dispose();
         });

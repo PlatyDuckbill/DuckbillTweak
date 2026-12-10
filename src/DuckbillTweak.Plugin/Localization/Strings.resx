@@ -108,7 +108,7 @@
   <data name="StatusEmote" xml:space="preserve"><value>Ready · choose Follow from a character context menu</value></data>
   <data name="StatusSyncing" xml:space="preserve"><value>Synchronizing the selected emote</value></data>
   <data name="StatusCombat" xml:space="preserve"><value>Waiting for combat to end</value></data>
-  <data name="StatusShopPartial" xml:space="preserve"><value>Partial support · currency-exchange contract unavailable; other shop tools remain available</value></data>
+  <data name="StatusShopPartial" xml:space="preserve"><value>Partial support · some exchange-shop contracts unavailable; other shop tools remain available</value></data>
   <data name="StatusStale" xml:space="preserve"><value>Waiting for current runtime status</value></data>
   <data name="StatusDiagnostic" xml:space="preserve"><value>Diagnostic code: {0}</value></data>
   <data name="EmoteStatus" xml:space="preserve"><value>Emote status icons</value></data>
@@ -121,4 +121,6 @@ Not owned</value></data>
 Ownership unknown</value></data>
   <data name="StatusHudPartial" xml:space="preserve"><value>A HUD contract is unavailable · other supported status displays remain active</value></data>
   <data name="StatusHudFull" xml:space="preserve"><value>Waiting for a free status icon slot</value></data>
+  <data name="PartyFinderPreview" xml:space="preserve"><value>Chat Party Finder preview (experimental)</value></data>
+  <data name="PartyFinderPreviewDescription" xml:space="preserve"><value>Hover a chat recruitment link for 0.35 seconds to show its description, members and requirements without opening a window. Starts disabled and is unavailable inside duty instances. Simultaneous lookup errors or late replies during a plugin reload may affect the game's recruitment error handling. Disable this feature and use the normal recruitment link if problems occur.</value></data>
 </root>

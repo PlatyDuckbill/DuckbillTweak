@@ -71,6 +71,8 @@ internal sealed class SettingsWindow : Window
             Feature(T.Loot, T.LootDescription, config.LootRolls, v => change(c => c.LootRolls = v));
             DrawStatus(Current(runtime?.Loot));
             UiWidgets.MajorSection(T.Social);
+            Feature(T.PartyFinderPreview, T.PartyFinderPreviewDescription, config.PartyFinderPreview, v => change(c => c.PartyFinderPreview = v));
+            DrawStatus(Current(runtime?.PartyFinder));
             Feature(T.Emote, T.EmoteDescription, config.EmoteFollow, v => change(c => c.EmoteFollow = v), () => showSocial = !showSocial);
             DrawStatus(Current(runtime?.Emote));
             if (showSocial) DetailGroup("EmoteDetails", MeasureSocialDetails, SocialSettings);

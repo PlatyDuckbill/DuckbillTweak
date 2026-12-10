@@ -17,10 +17,19 @@ if (args.Length >= 3 && args[0] == "native-contract")
     Console.WriteLine($"Game={args[1]}; SHA256={Convert.ToHexString(SHA256.HashData(exe))}; Gate=None");
     var pvp = NativeCode.ResolvePvpBubbles(reader);
     var exchange = NativeCode.ResolveExchangeCurrency(reader);
+    var exchangeItem = NativeCode.ResolveExchangeItem(reader);
+    var chatText = NativeCode.ResolveChatTextLayout(reader);
+    var partyFinder = NativeCode.ResolvePartyFinderListingOpener(reader);
+    var partyQuery = NativeCode.ResolvePartyFinderQuery(reader);
     foreach (var patch in pvp.Value ?? [])
         Console.WriteLine($"PvpBubbles: RVA={reader.Rva(patch.Address):X}; Original={Convert.ToHexString(patch.Original)}; Replacement={Convert.ToHexString(patch.Replacement)}");
     Console.WriteLine($"Contract=PvpBubbles; Available={pvp.Available}; {pvp.Reason}");
     Console.WriteLine($"Contract=ShopExchangeCurrency; Available={exchange.Available}; {exchange.Reason}");
+    Console.WriteLine($"Contract=ShopExchangeItem; Available={exchangeItem.Available}; {exchangeItem.Reason}");
+    Console.WriteLine($"Contract=ChatTextReadOnly; Available={chatText.Available}; {chatText.Reason}");
+    Console.WriteLine($"Contract=PartyFinderOpenListing; Available={partyFinder.Available}; {partyFinder.Reason}" +
+        (partyFinder.Value is { } open ? $"; RVA={reader.Rva(open.Address):X}" : ""));
+    Console.WriteLine($"Contract=PartyFinderQuery; Available={partyQuery.Available}; {partyQuery.Reason}");
     // Report-only analysis basis for features that use installed ClientStructs functions (not a runtime contract).
     foreach (var (name, pattern) in new[]
     {
@@ -29,7 +38,8 @@ if (args.Length >= 3 && args[0] == "native-contract")
         ("SetAddonDepthLayerUnlink", "41 80 E2 EF 49 8D 49 30 48 8B D3"),
     })
         Console.WriteLine($"Basis={name}; Matches={string.Join(",", reader.ScanAll(pattern).Select(a => reader.Rva(a).ToString("X")))}; Gate=None");
-    if (!pvp.Available || !exchange.Available) throw new InvalidDataException("A native code contract failed.");
+    if (!pvp.Available || !exchange.Available || !exchangeItem.Available || !chatText.Available || !partyFinder.Available || !partyQuery.Available)
+        throw new InvalidDataException("A native code contract failed.");
     // Report-only: module identities are no longer a runtime gate (see NativeEnvironment / docs/NATIVE-UI.md).
     // Member/signature differences between distributions are reviewed with scripts/compare-native-runtime.ps1.
     var referenceDirectory = Directory.Exists(args[2]) ? args[2] : Path.GetDirectoryName(Path.GetFullPath(args[2]))!;
@@ -201,36 +211,87 @@ else if (args[1] == "exchange-catalog-audit")
 {
     var shops = game.GetExcelSheet<SpecialShop>()!;
     var catalog = DuckbillTweak.Plugin.Shops.SheetExchangeCatalog.Load(shops);
+    // Before bundle support, a page with any multi-reward exchange was omitted entirely.
+    // Compare those previously supported single-reward pages independently of the expanded mapper.
+    var legacyCatalog = new ExchangeCatalog(shops.SelectMany(shop =>
+    {
+        var rows = shop.Item.Where(row => row.ReceiveItems.Any(reward => reward.Item.RowId != 0)).ToArray();
+        return rows.Any(row => row.ReceiveItems.Count(reward => reward.Item.RowId != 0) != 1)
+            ? [] : rows.Select(row => new ExchangeTemplate(shop.RowId, shop.Name.ExtractText(),
+                row.ReceiveItems.Where(reward => reward.Item.RowId != 0).Select(reward =>
+                    new ExchangeReward(reward.Item.RowId + (reward.ReceiveHq ? 1_000_000u : 0), reward.ReceiveCount)).ToArray(),
+                row.ItemCosts.Where(cost => cost.ItemCost.RowId != 0).Select(cost =>
+                    new ExchangeCost(cost.CostType, cost.ItemCost.RowId, cost.CurrencyCost, cost.CollectabilityCost)).ToArray())).ToArray();
+    }));
     var classifier = new DuckbillTweak.Plugin.Shops.ShopItemClassifier(shops, game.GetExcelSheet<Recipe>()!, game.GetExcelSheet<RacingChocoboItem>()!);
     var items = game.GetExcelSheet<Item>()!;
-    var pages = 0; var recoveredPages = 0; var recoveredRows = 0; var missing = 0; var unknown = 0;
+    var pages = 0; var recoveredPages = 0; var recoveredRows = 0; var missing = 0; var unknown = 0; var bundles = 0;
+    var expandedRowCount = 0; var legacyPages = 0; var subsetRowCount = 0;
     foreach (var shop in shops)
     {
         var rows = shop.Item.Where(row => row.ReceiveItems.Any(reward => reward.Item.RowId != 0)).ToArray();
-        if (rows.Length == 0 || rows.Any(row => row.ReceiveItems.Count(reward => reward.Item.RowId != 0) != 1)) continue;
+        if (rows.Length == 0) continue;
         pages++;
         // Game rows can be reordered. Audit missing prices in a different order from the sheet.
         var displayed = rows.Reverse().ToArray();
         var page = displayed.Select(row => row.ReceiveItems.First(reward => reward.Item.RowId != 0))
             .Select(reward => new ExchangeObservation(reward.Item.RowId + (reward.ReceiveHq ? 1_000_000u : 0), 0, [])).ToArray();
         var matched = catalog.Match(shop.Name.ExtractText(), page, DecodeCatalogCost);
+        if (legacyCatalog.Match(shop.Name.ExtractText(), page, DecodeCatalogCost) is { } legacy)
+        {
+            legacyPages++;
+            if (matched is null || legacy.Where((row, index) => row.Quantity != matched[index].Quantity ||
+                    !ExchangeCatalog.SamePrices(row.Prices, matched[index].Prices)).Any())
+                throw new InvalidDataException($"Single-reward page regressed: SpecialShop {shop.RowId}.");
+        }
         if (matched is null) { missing++; if (missing <= 8) Console.WriteLine($"AmbiguousPage={shop.RowId}/{shop.Name.ExtractText()}"); continue; }
         recoveredPages++; recoveredRows += matched.Count;
+        bundles += matched.Count(row => row.Rewards?.Count > 1);
         unknown += matched.Count(row => row.Prices.Any(price => !price.Resolved));
-        if (!rows.Any(row => row.ItemCosts.Any(cost => args.Skip(2).Any(name => cost.ItemCost.IsValid && cost.ItemCost.Value.Name.ExtractText() == name)))) continue;
-        var offers = displayed.Select((row, index) =>
+        // Expected rewards/prices come directly from the source sheet, never from the recovered result.
+        var sourceRewards = displayed.Select(row => row.ReceiveItems.Where(reward => reward.Item.RowId != 0).Select(reward =>
+            new ExchangeReward(reward.Item.RowId + (reward.ReceiveHq ? 1_000_000u : 0), reward.ReceiveCount)).ToArray()).ToArray();
+        for (var index = 0; index < displayed.Length; index++)
         {
-            var reward = row.ReceiveItems.First(reward => reward.Item.RowId != 0);
-            var item = reward.Item.Value; var purpose = classifier.Classify(item);
+            var sourcePrices = displayed[index].ItemCosts.Where(cost => cost.ItemCost.RowId != 0).Select(cost =>
+                DecodeCatalogCost(new(cost.CostType, cost.ItemCost.RowId, cost.CurrencyCost, cost.CollectabilityCost)));
+            if (!sourceRewards[index].SequenceEqual(matched[index].Rewards ?? []) ||
+                !ExchangeCatalog.SamePrices(sourcePrices, matched[index].Prices))
+                throw new InvalidDataException($"Recovered rewards/prices differ from source: SpecialShop {shop.RowId}, row {index}.");
+        }
+        ExchangeDisplayRow[] Expand(int[] sources) => sources.SelectMany((source, entry) => sourceRewards[source].Select((reward, index) =>
+            new ExchangeDisplayRow((uint)entry, (uint)index, reward.RawItemId))).ToArray();
+        // Reorder entries and also omit alternate exchanges, as native visibility can compact the page.
+        var compactSources = Enumerable.Range(0, page.Length).Reverse().ToArray();
+        var mapped = ExchangeRowMap.Match(page, matched, compactSources, Expand(compactSources))
+            ?? throw new InvalidDataException($"Expanded reward mapping failed for SpecialShop {shop.RowId}.");
+        expandedRowCount += mapped.Count;
+        var subsetSources = compactSources.Where((_, index) => index % 2 == 0).ToArray();
+        var subset = ExchangeRowMap.Match(page, matched, subsetSources, Expand(subsetSources))
+            ?? throw new InvalidDataException($"Partial native page mapping failed for SpecialShop {shop.RowId}.");
+        if (!subset.Where(row => row.RewardIndex == 0).Select(row => row.SourceIndex).SequenceEqual(subsetSources))
+            throw new InvalidDataException($"Partial native page changed exchange identity for SpecialShop {shop.RowId}.");
+        subsetRowCount += subset.Count;
+        if (!rows.Any(row => row.ItemCosts.Any(cost => args.Skip(2).Any(name => cost.ItemCost.IsValid && cost.ItemCost.Value.Name.ExtractText() == name)))) continue;
+        var offers = mapped.Where(row => row.RewardIndex == 0).Select(row =>
+        {
+            var index = row.SourceIndex;
             return new Offer($"{shop.RowId}:{index}", shop.Name.ExtractText(),
-                [new(new(item.RowId, item.Name.ExtractText(), ShopCategory.GroupId(item.ItemUICategory.RowId, purpose),
-                    ShopCategory.GroupName(item.ItemUICategory.Value.Name.ExtractText(), purpose), item.IsUntradable, purpose),
-                    matched[index].Quantity, reward.ReceiveHq ? ItemQuality.High : ItemQuality.Normal)], matched[index].Prices, false);
+                matched[index].Rewards!.Select(reward =>
+                {
+                    var id = reward.RawItemId >= 1_000_000 ? reward.RawItemId - 1_000_000 : reward.RawItemId;
+                    var item = items.GetRow(id); var purpose = classifier.Classify(item);
+                    return new Reward(new(item.RowId, item.Name.ExtractText(), ShopCategory.GroupId(item.ItemUICategory.RowId, purpose),
+                        ShopCategory.GroupName(item.ItemUICategory.Value.Name.ExtractText(), purpose), item.IsUntradable, purpose),
+                        reward.Quantity, reward.RawItemId >= 1_000_000 ? ItemQuality.High : ItemQuality.Normal);
+                }).ToArray(), matched[index].Prices, false);
         }).Where(offer => new ShopFilter { HideConsumables = true }.Matches(offer, _ => Ownership.Unknown)).ToArray();
-        Console.WriteLine($"Target={shop.RowId}/{shop.Name.ExtractText()}; RecoveredRows={matched.Count}; CollectionOffers={offers.Length}");
-        foreach (var total in PurchasePlanner.Calculate(offers, _ => null)) Console.WriteLine($" Required={total.Name}x{total.Required}; Owned=Unknown");
+        Console.WriteLine($"Target={shop.RowId}/{shop.Name.ExtractText()}; RecoveredRows={matched.Count}; NativeRewardRows={mapped.Count}; CollectionOffers={offers.Length}");
+        var selected = PurchasePlanner.SelectDefaults(offers);
+        foreach (var total in PurchasePlanner.Calculate(offers.Where(offer => selected.Contains(offer.Id)), _ => null)) Console.WriteLine($" Required={total.Name}x{total.Required}; Owned=Unknown");
     }
-    Console.WriteLine($"ReorderedSingleRewardPages={pages}; RecoveredPages={recoveredPages}; RecoveredRows={recoveredRows}; AmbiguousPages={missing}; UnresolvedCostRows={unknown}");
+    Console.WriteLine($"ReorderedExchangePages={pages}; RecoveredPages={recoveredPages}; RecoveredRows={recoveredRows}; BundleRows={bundles}; NativeRewardRows={expandedRowCount}; AmbiguousPages={missing}; UnresolvedCostRows={unknown}");
+    Console.WriteLine($"LegacySingleRewardPages={legacyPages}; Regressions=0; SourceRewardsAndPrices=Match; PartialNativeRewardRows={subsetRowCount}");
     foreach (var group in shops.SelectMany(shop => shop.Item.SelectMany(row => row.ItemCosts.Where(cost => cost.ItemCost.RowId != 0 && cost.CurrencyCost == 0)
                  .Select(cost => (Shop: shop, Cost: cost)))).GroupBy(entry => entry.Cost.CostType))
         Console.WriteLine($"ZeroCostType={group.Key}; Entries={group.Count()}; Examples={string.Join(';', group.Take(4).Select(entry => $"{entry.Shop.RowId}/{entry.Shop.Name.ExtractText()}/Item{entry.Cost.ItemCost.RowId}"))}");
@@ -411,6 +472,45 @@ else if (args[1] == "positional-actions")
         count++;
     }
     Console.WriteLine($"PositionalCandidates={count}");
+}
+else if (args[1] == "party-preview-data")
+{
+    var jobs = game.GetExcelSheet<ClassJob>()!.Where(job => job.RowId != 0 && job.Role != 0 && !job.Name.IsEmpty).ToArray();
+    foreach (var job in jobs)
+    {
+        var icon = 62000 + job.RowId;
+        var path = $"ui/icon/{icon / 1000 * 1000:D6}/{icon:D6}.tex";
+        var tex = game.GetFile<TexFile>(path) ?? throw new InvalidDataException($"Missing job icon: {path}");
+        Console.WriteLine($"Job={job.RowId}/{job.Name.ExtractText()}; Icon={icon}; Size={tex.Header.Width}x{tex.Header.Height}");
+    }
+    if (args.Length >= 3)
+    {
+        uint[] samples = [19, 24, 40, 42];
+        uint[] bases = [62000, 62100, 62200];
+        const int cell = 48;
+        var width = bases.Length * cell; var height = samples.Length * cell;
+        var pixels = new byte[width * height * 4];
+        for (var i = 0; i < pixels.Length; i += 4) { pixels[i] = pixels[i + 1] = pixels[i + 2] = 45; pixels[i + 3] = 255; }
+        for (var row = 0; row < samples.Length; row++)
+        for (var column = 0; column < bases.Length; column++)
+        {
+            var icon = bases[column] + samples[row];
+            var tex = game.GetFile<TexFile>($"ui/icon/{icon / 1000 * 1000:D6}/{icon:D6}.tex");
+            if (tex is null) continue;
+            var source = tex.ImageData;
+            for (var y = 0; y < 32; y++)
+            for (var x = 0; x < 32; x++)
+            {
+                var from = (y * tex.Header.Height / 32 * tex.Header.Width + x * tex.Header.Width / 32) * 4;
+                var to = ((row * cell + y + 8) * width + column * cell + x + 8) * 4;
+                var alpha = source[from + 3] / 255.0;
+                for (var c = 0; c < 3; c++) pixels[to + c] = (byte)(source[from + 2 - c] * alpha + pixels[to + c] * (1 - alpha));
+            }
+        }
+        File.WriteAllBytes(args[2], EncodePng(pixels, width, height));
+        Console.WriteLine($"IconPreview={args[2]}; Columns=62000,62100,62200; Rows=19,24,40,42");
+    }
+    Console.WriteLine($"PartyPreviewJobIcons={jobs.Length}; Source=KR sheet and textures");
 }
 else if (args[1] == "gfd-icons" && args.Length >= 4)
 {

@@ -1,6 +1,6 @@
 # 설치 목록과 릴리스 배포
 
-현재 공개 버전은 **0.4.0.1**입니다. DuckbillTweak와 DuckbillFisher는 [DuckbillRepo](https://github.com/PlatyDuckbill/DuckbillRepo)의 공용 설치 URL을 사용합니다.
+현재 공개 버전은 **0.5.0.0**입니다. DuckbillTweak와 DuckbillFisher는 [DuckbillRepo](https://github.com/PlatyDuckbill/DuckbillRepo)의 공용 설치 URL을 사용합니다.
 이 문서는 DuckbillFisher의 설치 목록/릴리스/내장 업데이트 안내 구성을 참고해 작성했습니다.
 고정 후보와 실제 게시 결과는 [배포 확인](RELEASE.md)에서 관리합니다.
 
@@ -10,7 +10,7 @@
 |---|---|
 | `src/DuckbillTweak.Plugin/DuckbillTweak.Plugin.csproj` | 기준 버전, 설치 화면 설명과 영문 Changelog |
 | `data/releases.json` | 내장 한글·영문 릴리스 안내, 최근 10개 표시 |
-| `CHANGELOG.md`, `docs/releases/버전.md` | 사용자 관점의 한글·영문 업데이트 내역 |
+| `CHANGELOG.md`, `docs/releases/버전.md` | 사용자 관점의 한글·영문 업데이트 내역.0.5.0.0부터 GitHub 노트는 한국어를 먼저 표시하고 영어를 함께 제공 |
 | `assets/duckbilltweak-icon.png` | 사용자 제공 원본에서 축소한512×512 설치 목록 대표 아이콘 |
 | `repo/release.json` | 공용 자동화가 읽는 단일 배포 객체. 확인한 공개 Release만 연결하며 Dalamud 설치 목록으로 직접 등록하지 않음 |
 | 버전 ZIP과 `.sha256` | GitHub Release에 올릴 패키지와 체크섬 |
@@ -55,4 +55,4 @@ https://raw.githubusercontent.com/PlatyDuckbill/DuckbillRepo/main/pluginmaster.j
 
 사용자가 할 수 있게 된 일부터 한 항목·한 문장으로 적습니다. 개발 중 수정 순서나 내부 검사 수치는 공개 안내에 나열하지 않습니다. 첫 공개판은 개발판 변경을 공개판 사이의 업데이트로 소개하지 않습니다.
 
-csproj Version/Changelog, releases.json의 한영 안내, CHANGELOG와 영문 릴리스 노트를 함께 갱신합니다. 패키징 시 설치 Changelog와 내장 영문 안내의 일치를 검사합니다. 설정에서 열람한 버전만 저장하며 상점 체크 상태는 저장하지 않습니다. 플러그인 런타임 HTTP 없이 내장 자료로 표시합니다.
+csproj Version/Changelog, releases.json의 한영 안내, CHANGELOG와 GitHub 릴리스 노트를 함께 갱신합니다. 새 안내의 `BilingualGitHub: true`는 동일한 내장 한국어·영어 문구로 한국어 우선 GitHub 본문을 만듭니다. 이전 영문 노트 형식도 유지하며 패키징 시 내장 안내·설치 Changelog·GitHub 본문의 일치를 검사합니다. 설정에서 열람한 버전만 저장하며 상점 체크 상태는 저장하지 않습니다. 플러그인 런타임 HTTP 없이 내장 자료로 표시합니다.

@@ -52,6 +52,8 @@ internal enum TextKey
     Combat,
     Shops,
     Social,
+    PartyFinderPreview,
+    PartyFinderPreviewDescription,
     Food,
     FoodDescription,
     FoodMinutes,

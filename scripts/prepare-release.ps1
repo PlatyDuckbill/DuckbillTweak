@@ -59,8 +59,17 @@ try {
             $duckbillReleaseMarkdown += "`nOther improvements:`n`n$duckbillOtherMarkdown`n"
         }
     } else { $duckbillReleaseMarkdown = "# DuckbillTweak $duckbillVersion`n`n$duckbillEnglish`n" }
+    if ($duckbillNote.PSObject.Properties['BilingualGitHub'] -and $duckbillNote.BilingualGitHub) {
+        $duckbillMainKorean = (@($duckbillNote.Korean) | ForEach-Object { "- $_" }) -join "`n"
+        $duckbillKoreanMarkdown = "# DuckbillTweak $duckbillVersion — $($duckbillNote.TitleKorean)`n`n$($duckbillNote.SummaryKorean)`n`n$duckbillMainKorean`n"
+        if ($duckbillOtherKorean.Count -gt 0) {
+            $duckbillOtherKoreanMarkdown = ($duckbillOtherKorean | ForEach-Object { "- $_" }) -join "`n"
+            $duckbillKoreanMarkdown += "`n기타 개선과 알아둘 점:`n`n$duckbillOtherKoreanMarkdown`n"
+        }
+        $duckbillReleaseMarkdown = $duckbillKoreanMarkdown + "`n---`n`n" + $duckbillReleaseMarkdown
+    }
     $duckbillCommittedNotes = [IO.File]::ReadAllText((Join-Path $duckbillRoot "docs/releases/$duckbillVersion.md"))
-    if ($duckbillCommittedNotes.Replace("`r`n", "`n").Trim() -cne $duckbillReleaseMarkdown.Trim()) { throw 'GitHub release notes differ from embedded English notes.' }
+    if ($duckbillCommittedNotes.Replace("`r`n", "`n").Trim() -cne $duckbillReleaseMarkdown.Trim()) { throw 'GitHub release notes differ from embedded release notes.' }
     $duckbillKoreanLog = [IO.File]::ReadAllText((Join-Path $duckbillRoot 'CHANGELOG.md')).Replace("`r`n", "`n")
     foreach ($duckbillKoreanNote in @(@($duckbillNote.Korean) + $duckbillOtherKorean)) {
         if (!$duckbillKoreanLog.Contains("- $duckbillKoreanNote")) { throw 'Korean changelog differs from embedded notes.' }
