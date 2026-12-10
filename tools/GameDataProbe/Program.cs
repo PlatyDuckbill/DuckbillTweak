@@ -511,6 +511,22 @@ else if (args[1] == "party-preview-data")
         Console.WriteLine($"IconPreview={args[2]}; Columns=62000,62100,62200; Rows=19,24,40,42");
     }
     Console.WriteLine($"PartyPreviewJobIcons={jobs.Length}; Source=KR sheet and textures");
+    // The preview resolves content/job metadata on Framework and renders these original game textures.
+    foreach (var icon in new uint[] { 62581, 62582, 62583 })
+    {
+        var tex = game.GetFile<TexFile>($"ui/icon/062000/{icon:D6}.tex")
+            ?? throw new InvalidDataException($"Missing recruitment role icon: {icon}");
+        Console.WriteLine($"PartyPreviewRoleIcon={icon}; Size={tex.Header.Width}x{tex.Header.Height}");
+    }
+    var types = game.GetExcelSheet<ContentType>()!;
+    var validTypes = types.Where(t => t.RowId != 0 && t.Icon != 0 &&
+        game.GetFile<TexFile>($"ui/icon/{t.Icon / 1000 * 1000:D6}/{t.Icon:D6}.tex") is not null)
+        .Select(t => t.RowId).ToHashSet();
+    var duties = game.GetExcelSheet<ContentFinderCondition>()!.Where(d => !d.Name.IsEmpty).ToArray();
+    var roulettes = game.GetExcelSheet<ContentRoulette>()!.Where(r => !r.Name.IsEmpty).ToArray();
+    Console.WriteLine($"PartyPreviewContentIcons={duties.Count(d => validTypes.Contains(d.ContentType.RowId))}/{duties.Length}; " +
+        $"RouletteIcons={roulettes.Count(r => validTypes.Contains(r.ContentType.RowId))}/{roulettes.Length}; " +
+        $"JobRolesKnown={jobs.Count(j => j.Role is >= 1 and <= 4)}/{jobs.Length}");
 }
 else if (args[1] == "gfd-icons" && args.Length >= 4)
 {

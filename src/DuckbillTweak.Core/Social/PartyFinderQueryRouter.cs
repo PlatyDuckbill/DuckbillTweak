@@ -3,7 +3,7 @@ namespace DuckbillTweak.Core.Social;
 public enum PartyFinderQueryKind { Listing, Content, Account }
 public readonly record struct PartyFinderReplyIdentity(ulong Listing, ulong Content, ulong Account);
 public readonly record struct PartyFinderReplyRoute(bool Forward, bool CapturePreview, bool PreviewUnavailable,
-    ulong PreviewId, bool Ambiguous = false);
+    ulong PreviewId, bool Ambiguous = false, bool ObserveNative = false);
 public readonly record struct PartyFinderOutstanding(ulong Id, long Sent);
 
 /// <summary>
@@ -15,12 +15,12 @@ public sealed class PartyFinderQueryRouter
     public const long PreviewTimeoutMs = 2_000;
     public const long OwnershipLifetimeMs = 120_000;
     private const int Capacity = 64;
-    private sealed record NativeRequest(long Token, PartyFinderQueryKind Kind, ulong Key, long Sent);
+    private sealed record NativeRequest(long Token, PartyFinderQueryKind Kind, ulong Key, long Sent, long Generation, bool Observe);
     private readonly List<NativeRequest> native = [];
     private readonly List<PartyFinderOutstanding> previews = [];
     private readonly HashSet<ulong> usable = [];
     private ulong preview;
-    private long sequence;
+    private long sequence, generation;
     public bool Pending => preview != 0;
     public bool HasOutstanding => previews.Count != 0;
     public int NativePending => native.Count;
@@ -33,11 +33,11 @@ public sealed class PartyFinderQueryRouter
         return true;
     }
 
-    public long TrackNative(PartyFinderQueryKind kind, ulong key, long now)
+    public long TrackNative(PartyFinderQueryKind kind, ulong key, long now, bool observe = false)
     {
         if (native.Count >= 256) throw new InvalidOperationException("Too many outstanding native Party Finder requests");
         var token = ++sequence;
-        native.Add(new(token, kind, kind == PartyFinderQueryKind.Account ? (uint)key : key, now));
+        native.Add(new(token, kind, kind == PartyFinderQueryKind.Account ? (uint)key : key, now, generation, observe));
         return token;
     }
 
@@ -54,7 +54,7 @@ public sealed class PartyFinderQueryRouter
     }
 
     // Session changes erase display data, not the identity of a response which has already been requested.
-    public void RetirePreview() { preview = 0; usable.Clear(); }
+    public void RetirePreview() { preview = 0; usable.Clear(); generation++; }
 
     public PartyFinderReplyRoute Receive(PartyFinderReplyIdentity reply, bool nativeIntent)
     {
@@ -86,10 +86,11 @@ public sealed class PartyFinderQueryRouter
         }));
         if (index >= 0)
         {
+            var request = native[index];
             native.RemoveAt(index);
             // This response may supply the preview, but our own response is still in flight.
             if (capture) { usable.Remove(reply.Listing); if (preview == reply.Listing) preview = 0; }
-            return new(true, capture, false, id);
+            return new(true, capture, false, id, ObserveNative: request.Observe && request.Generation == generation);
         }
         var own = previews.FindIndex(p => p.Id == reply.Listing);
         if (own < 0) return new(true, false, false, 0);

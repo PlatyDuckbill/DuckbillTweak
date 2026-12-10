@@ -184,7 +184,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
                 lootInteraction = new(events, addonLifecycle, contextMenu, gui, config, lootPopup, log);
                 bubbleOrder = new(framework, client, log);
                 try { partyFinderPreview = new(partyFinderGui, framework, client, playerState, conditions, gui, data, config, log,
-                    code.ChatText, interop, code.PartyFinderQuery); }
+                    code.ChatText, interop, code.PartyFinderQuery, textures); }
                 catch (Exception exception) { log.Error(exception, "Read-only Party Finder preview initialization failed; other features remain active"); }
                 emoteFollow = new(contextMenu, framework, objects, client, targets, conditions, data, chat, log, config, Save);
                 try
