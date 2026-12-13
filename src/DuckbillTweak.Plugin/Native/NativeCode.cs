@@ -23,6 +23,8 @@ internal sealed record ExchangeItemLayout(int MapOffset, int ItemIdValue);
 /// <summary>Read-only text scrolling fields resolved from their KR producer and two independent consumers.</summary>
 internal sealed record ChatTextLayout(int OffsetX, int OffsetY, int FlagsByte, int ScreenX, int ScreenY);
 
+internal sealed record ChatLogRefreshLayout(nint FormatMessage, int ReloadOffset, int TabsOffset, int TabStride);
+
 /// <summary>KR Party Finder agent OpenListing member-function entry, validated in .text.</summary>
 internal sealed record PartyFinderListingOpener(nint Address, int InfoProxyOffset, int DetailedListingOffset);
 
@@ -47,6 +49,47 @@ internal sealed record NativeCodeResult<T>(T? Value, string Reason) where T : cl
 /// </summary>
 internal static class NativeCode
 {
+    // KR 2026.11.25: original display formatter, tab reload consumer and timestamp-setting producer.
+    internal const string ChatFormatPattern =
+        "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 ?? 48 83 B9 ?? ?? ?? ?? 00 49 8B F9 4C 8B 7D ?? 49 8B D8 4C 8B 65 ?? 48 8B F1";
+    internal const string ChatReloadLoopPattern =
+        "49 8D 9E ?? ?? ?? ?? 49 8D BE ?? ?? ?? ?? 80 3B 00 74 0B 48 8B D7 49 8B CE E8 ?? ?? ?? ?? 48 8B D7 49 8B CE E8 ?? ?? ?? ?? C6 03 00 48 81 C7 ?? ?? ?? ?? 48 FF C3 48 83 EE 01 75 D2";
+    internal const string ChatReloadSetterPattern =
+        "41 8B C0 38 94 08 ?? ?? ?? ?? 74 0F 88 94 08 ?? ?? ?? ?? C6 84 08 ?? ?? ?? ?? 01 C3";
+
+    public static NativeCodeResult<ChatLogRefreshLayout> ResolveChatLogRefresh(INativeCodeReader reader)
+    {
+        var patterns = new[] { ChatFormatPattern, ChatReloadLoopPattern, ChatReloadSetterPattern };
+        var addresses = new nint[3];
+        var bytes = new byte[3][];
+        for (var i = 0; i < patterns.Length; i++)
+        {
+            if (Single(reader, patterns[i], $"chat formatter/reload {i}", out addresses[i]) is { } error)
+                return NativeCodeResult<ChatLogRefreshLayout>.Fail(error);
+            var pattern = Parse(patterns[i]);
+            if (!reader.TryRead(addresses[i], pattern.Length, out bytes[i]) || !Match(bytes[i], pattern))
+                return NativeCodeResult<ChatLogRefreshLayout>.Fail("chat formatter/reload instructions changed after scan");
+        }
+        var reload = BitConverter.ToInt32(bytes[1], 3);
+        var tabs = BitConverter.ToInt32(bytes[1], 10);
+        var stride = BitConverter.ToInt32(bytes[1], 47);
+        var rebuild = addresses[1] + 30 + BitConverter.ToInt32(bytes[1], 26);
+        var update = addresses[1] + 41 + BitConverter.ToInt32(bytes[1], 37);
+        if (rebuild == update || !reader.TryRead(rebuild, 4, out var rebuildEntry) ||
+            !rebuildEntry.AsSpan().SequenceEqual(new byte[] { 0x48, 0x89, 0x5C, 0x24 }) ||
+            !reader.TryRead(update, 4, out var updateEntry) ||
+            !updateEntry.AsSpan().SequenceEqual(new byte[] { 0x48, 0x89, 0x4C, 0x24 }))
+            return NativeCodeResult<ChatLogRefreshLayout>.Fail("chat tab rebuild/update target shape mismatch");
+        if (reload != BitConverter.ToInt32(bytes[2], 22) ||
+            BitConverter.ToInt32(bytes[2], 6) != BitConverter.ToInt32(bytes[2], 15) ||
+            BitConverter.ToInt32(bytes[2], 6) != reload + 5 ||
+            reload is < 0x100 or > 0x10000 || tabs is < 0x100 or > 0x10000 || stride is < 0x100 or > 0x4000 ||
+            tabs + 5 * stride > reload)
+            return NativeCodeResult<ChatLogRefreshLayout>.Fail("chat tab reload producer/consumer disagree");
+        return new(new(addresses[0], reload, tabs, stride),
+            $"formatter unique; reload={reload:X}; tabs={tabs:X}; stride={stride:X}; timestamp setter and reload loop agree");
+    }
+
     // KR 2026.11.25 ShopExchangeItem refresh and primary/secondary row populators.
     internal const string ExchangeItemMapWritePattern =
         "45 84 FF 75 ?? 44 8B 44 24 ?? 8B CE 43 89 8C 86 ?? ?? ?? ?? 41 FF C0 44 89 44 24";

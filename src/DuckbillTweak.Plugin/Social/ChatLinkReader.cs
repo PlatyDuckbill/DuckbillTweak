@@ -9,10 +9,11 @@ using FFXIVClientStructs.Interop;
 using FFXIVClientStructs.STD;
 using FFXIVClientStructs.STD.ContainerInterface;
 using Lumina.Text.Payloads;
+using FFXIVClientStructs.FFXIV.Common.Math;
 
 namespace DuckbillTweak.Plugin.Social;
 
-internal sealed record ChatLinkHover(uint ListingId);
+internal sealed record ChatLinkHover(uint ListingId, int Tabs);
 
 /// <summary>Copies existing text/link data with SafeMemory. Never registers events or changes a game node.</summary>
 internal sealed unsafe class ChatLinkReader
@@ -24,6 +25,7 @@ internal sealed unsafe class ChatLinkReader
     public string Diagnostic { get; }
     public bool ReadFailed { get; private set; }
     public string LastRead { get; private set; } = "Idle";
+    public IReadOnlyList<ChatLinkHover> VisibleLinks { get; private set; } = [];
 
     private static bool ReadUnmanaged<T>(nint address, out T result) where T : unmanaged
     {
@@ -42,46 +44,55 @@ internal sealed unsafe class ChatLinkReader
         layout = candidate;
     }
 
-    public ChatLinkHover? Read()
+    public ChatLinkHover? Read(bool collectVisible = false)
     {
+        if (collectVisible) VisibleLinks = [];
         ReadFailed = false; LastRead = "Idle";
         if (layout is null) { LastRead = "ContractUnavailable"; return null; }
         if (gui.GameUiHidden) { LastRead = "GameUiHidden"; return null; }
         var ui = UIModule.Instance();
         if (ui is null) { LastRead = "UIModuleUnavailable"; return null; }
         var input = ui->GetUIInputData();
-        if (input is null || !SafeMemory.Read((nint)(&input->CursorInputs), out CursorInputData cursor))
-            return Failed("InputUnreadable");
-        if (!cursor.IsGameWindowFocused) { LastRead = "WindowUnfocused"; return null; }
+        CursorInputData cursor = default;
+        var focused = input is not null && ReadUnmanaged((nint)(&input->CursorInputs), out cursor) && cursor.IsGameWindowFocused;
+        if (!focused && !collectVisible) { LastRead = "WindowUnfocused"; return null; }
         var stage = AtkStage.Instance();
-        if (stage is null || !SafeMemory.Read((nint)(&stage->AtkCollisionManager), out nint collisionManager) ||
-            collisionManager == 0 || !SafeMemory.Read(collisionManager, out AtkCollisionManager collision))
-            return Failed("ChatCollisionUnreadable");
-        var topAddon = (nint)collision.IntersectingAddon;
+        nint topAddon = 0;
+        if (focused && stage is not null && ReadUnmanaged((nint)(&stage->AtkCollisionManager), out nint collisionManager) &&
+            collisionManager != 0 && ReadUnmanaged(collisionManager, out AtkCollisionManager collision))
+            topAddon = (nint)collision.IntersectingAddon;
+        else if (!collectVisible && focused) return Failed("ChatCollisionUnreadable");
         var chat = gui.GetAddonByName("ChatLog");
         var chatRoot = chat.IsNull ? 0 : chat.Address;
         var hoveredPartyLink = 0u;
+        var hoveredTabs = 0;
+        var partyTabs = new Dictionary<uint, int>();
+        var visibleLinks = new Dictionary<uint, int>();
         var visiblePanelSeen = false;
         var noLinksSeen = false;
         var linkCount = 0;
         var partyLinkCount = 0;
         var panelCount = 0;
         string? partyLinkBounds = null;
-        foreach (var name in Panels)
+        for (var panelIndex = 0; panelIndex < Panels.Length; panelIndex++)
         {
+            var name = Panels[panelIndex];
             var current = gui.GetAddonByName(name);
             if (current.IsNull) continue;
             // Detached panels can be collision owners themselves; the main chat uses ChatLog.
-            if (topAddon != current.Address && (chatRoot == 0 || topAddon != chatRoot)) continue;
-            if (!SafeMemory.Read(current.Address, out AtkUnitBase addon)) return Failed("ChatPanelUnreadable");
+            var hoverPanel = focused && (topAddon == current.Address || chatRoot != 0 && topAddon == chatRoot);
+            if (!hoverPanel && !collectVisible) continue;
+            if (!ReadUnmanaged(current.Address, out AtkUnitBase addon)) return Failed("ChatPanelUnreadable");
             if (!addon.IsReady || !addon.IsVisible || addon.RootNode is null) continue;
             visiblePanelSeen = true;
             panelCount++;
             var panel = (AddonChatLogPanel*)current.Address;
-            if (!SafeMemory.Read((nint)(&panel->LogViewer), out LogViewer viewer) ||
+            if (!ReadUnmanaged((nint)(&panel->LogViewer), out LogViewer viewer) ||
                 (nint)viewer.ChatLogPanel != current.Address || viewer.ChatText is null) return Failed("LogViewerMismatch");
             var address = (nint)viewer.ChatText;
-            if (!SafeMemory.Read(address, out AtkTextNode text) || text.Type != NodeType.Text) return Failed("ChatTextShape");
+            if (!ReadUnmanaged(address, out AtkTextNode text) || text.Type != NodeType.Text) return Failed("ChatTextShape");
+            Bounds visibleBounds = default;
+            if (collectVisible) addon.RootNode->GetBounds(&visibleBounds);
             var textPointer = (AtkTextNode*)address;
             if (layout is not { } expected || expected.FlagsByte != (int)((byte*)&textPointer->TextFlags - (byte*)textPointer) + 1 ||
                 expected.ScreenX != (int)((byte*)&textPointer->ScreenX - (byte*)textPointer) ||
@@ -119,9 +130,19 @@ internal sealed unsafe class ChatLinkReader
                 if (link.LinkType == (byte)LinkMacroPayloadType.PartyFinder && link.UIntValue1 != 0)
                 {
                     partyLinkCount++;
+                    partyTabs.TryGetValue(link.UIntValue1, out var existingTabs);
+                    partyTabs[link.UIntValue1] = existingTabs | (1 << panelIndex);
+                    if (collectVisible && link.MinX <= link.MaxX && link.MinY <= link.MaxY &&
+                        visibleBounds.Width is > 0 and < 32768 && visibleBounds.Height is > 0 and < 32768 &&
+                        Intersects(visibleBounds, x + link.MinX, y + link.MinY, x + link.MaxX, y + link.MaxY) &&
+                        (visibleLinks.Count < 32 || visibleLinks.ContainsKey(link.UIntValue1)))
+                    {
+                        visibleLinks.TryGetValue(link.UIntValue1, out var tabs);
+                        visibleLinks[link.UIntValue1] = tabs | (1 << panelIndex);
+                    }
                     partyLinkBounds ??= $"origin={x},{y}; rect={link.MinX},{link.MinY}..{link.MaxX},{link.MaxY}";
                 }
-                if (link.LinkType == (byte)LinkMacroPayloadType.PartyFinder && link.UIntValue1 != 0 &&
+                if (hoverPanel && link.LinkType == (byte)LinkMacroPayloadType.PartyFinder && link.UIntValue1 != 0 &&
                     link.MinX <= link.MaxX && link.MinY <= link.MaxY &&
                     cursor.PositionX >= (long)x + link.MinX && cursor.PositionX <= (long)x + link.MaxX &&
                     cursor.PositionY >= (long)y + link.MinY && cursor.PositionY <= (long)y + link.MaxY)
@@ -136,20 +157,28 @@ internal sealed unsafe class ChatLinkReader
             {
                 if (hoveredPartyLink != 0 && hoveredPartyLink != selected) return Failed("OverlappingPartyLinks");
                 hoveredPartyLink = selected;
+                hoveredTabs |= 1 << panelIndex;
             }
         }
+        if (collectVisible) VisibleLinks = visibleLinks.Select(pair => new ChatLinkHover(pair.Key, pair.Value)).ToArray();
         if (hoveredPartyLink != 0)
         {
             LastRead = "PartyLinkHovered";
-            return new(hoveredPartyLink);
+            return new(hoveredPartyLink, partyTabs.GetValueOrDefault(hoveredPartyLink, hoveredTabs));
         }
-        LastRead = !visiblePanelSeen ? "OutsideChatPanelOrCovered" :
+        LastRead = !focused ? "WindowUnfocused" : !visiblePanelSeen ? "OutsideChatPanelOrCovered" :
             noLinksSeen && linkCount == 0 ? "ChatTextNoLinks" :
             partyLinkCount > 0
                 ? $"PartyLinkNotHit: panels={panelCount}; links={linkCount}; party={partyLinkCount}; cursor={cursor.PositionX},{cursor.PositionY}; {partyLinkBounds}"
                 : $"ChatTextNoPartyLink: panels={panelCount}; links={linkCount}; cursor={cursor.PositionX},{cursor.PositionY}";
         return null;
     }
+
+    private static bool Intersects(Bounds bounds, int left, int top, int right, int bottom) =>
+        bounds.ContainsPoint(left, top) || bounds.ContainsPoint(right, top) || bounds.ContainsPoint(left, bottom) ||
+        bounds.ContainsPoint(right, bottom) || bounds.ContainsPoint(left + (right - left) / 2, top + (bottom - top) / 2);
+
+    public void Clear() { VisibleLinks = []; ReadFailed = false; LastRead = "Idle"; }
 
     private ChatLinkHover? Failed(string reason)
     { ReadFailed = true; LastRead = reason; return null; }

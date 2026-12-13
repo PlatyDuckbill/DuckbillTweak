@@ -21,6 +21,7 @@ if (args.Length >= 3 && args[0] == "native-contract")
     var chatText = NativeCode.ResolveChatTextLayout(reader);
     var partyFinder = NativeCode.ResolvePartyFinderListingOpener(reader);
     var partyQuery = NativeCode.ResolvePartyFinderQuery(reader);
+    var chatRefresh = NativeCode.ResolveChatLogRefresh(reader);
     foreach (var patch in pvp.Value ?? [])
         Console.WriteLine($"PvpBubbles: RVA={reader.Rva(patch.Address):X}; Original={Convert.ToHexString(patch.Original)}; Replacement={Convert.ToHexString(patch.Replacement)}");
     Console.WriteLine($"Contract=PvpBubbles; Available={pvp.Available}; {pvp.Reason}");
@@ -30,6 +31,7 @@ if (args.Length >= 3 && args[0] == "native-contract")
     Console.WriteLine($"Contract=PartyFinderOpenListing; Available={partyFinder.Available}; {partyFinder.Reason}" +
         (partyFinder.Value is { } open ? $"; RVA={reader.Rva(open.Address):X}" : ""));
     Console.WriteLine($"Contract=PartyFinderQuery; Available={partyQuery.Available}; {partyQuery.Reason}");
+    Console.WriteLine($"Contract=ChatLogRefresh; Available={chatRefresh.Available}; {chatRefresh.Reason}");
     // Report-only analysis basis for features that use installed ClientStructs functions (not a runtime contract).
     foreach (var (name, pattern) in new[]
     {
@@ -38,7 +40,7 @@ if (args.Length >= 3 && args[0] == "native-contract")
         ("SetAddonDepthLayerUnlink", "41 80 E2 EF 49 8D 49 30 48 8B D3"),
     })
         Console.WriteLine($"Basis={name}; Matches={string.Join(",", reader.ScanAll(pattern).Select(a => reader.Rva(a).ToString("X")))}; Gate=None");
-    if (!pvp.Available || !exchange.Available || !exchangeItem.Available || !chatText.Available || !partyFinder.Available || !partyQuery.Available)
+    if (!pvp.Available || !exchange.Available || !exchangeItem.Available || !chatText.Available || !partyFinder.Available || !partyQuery.Available || !chatRefresh.Available)
         throw new InvalidDataException("A native code contract failed.");
     // Report-only: module identities are no longer a runtime gate (see NativeEnvironment / docs/NATIVE-UI.md).
     // Member/signature differences between distributions are reviewed with scripts/compare-native-runtime.ps1.
@@ -189,7 +191,12 @@ Price DecodeCatalogCost(ExchangeCost cost)
     return new(new(id ?? cost.Id, cost.Type == 1 ? ItemQuality.High : ItemQuality.Normal, cost.Collectability),
         valid ? items.GetRow(id!.Value).Name.ExtractText() : "미확인", cost.Quantity, valid);
 }
-if (args[1] == "items" && args.Length >= 3)
+if (args[1] == "ui-colors")
+{
+    foreach (var color in game.GetExcelSheet<UIColor>()!.Where(row => row.RowId is > 0 and <= 25))
+        Console.WriteLine($"UIColor={color.RowId}; Dark={color.Dark:X8}; Light={color.Light:X8}; ClassicFF={color.ClassicFF:X8}");
+}
+else if (args[1] == "items" && args.Length >= 3)
 {
     foreach (var item in game.GetExcelSheet<Item>()!.Where(i => uint.TryParse(args[2], out var id) ? i.RowId == id : i.Name.ExtractText().Contains(args[2], StringComparison.Ordinal)))
     {
@@ -723,7 +730,8 @@ else if (args[1] == "logs")
     foreach (var row in game.GetExcelSheet<LogMessage>()!)
     {
         var text = row.Text.ExtractText();
-        if (text.Contains("주사위") || text.Contains("입찰") || row.RowId is >= 1220 and <= 1238 or >= 5170 and <= 5200)
+        if (args.Length > 2 ? text.Contains(args[2], StringComparison.Ordinal) :
+            text.Contains("주사위") || text.Contains("입찰") || row.RowId is >= 1220 and <= 1238 or >= 5170 and <= 5200)
             Console.WriteLine($"{row.RowId}: {row.Text.ToMacroString()}");
     }
 }

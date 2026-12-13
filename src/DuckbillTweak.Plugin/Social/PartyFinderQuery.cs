@@ -7,6 +7,11 @@ using DuckbillTweak.Core.Social;
 using DuckbillTweak.Plugin.Native;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Client.UI.Info;
+using Dalamud.Game.Chat;
+using Lumina.Excel.Sheets;
+using Dalamud.Game.Text;
+using Dalamud.Game.Gui.Toast;
+using System.Globalization;
 
 namespace DuckbillTweak.Plugin.Social;
 
@@ -26,6 +31,12 @@ internal sealed unsafe class PartyFinderQuery : IDisposable
     private readonly PartyFinderQueryLayout layout;
     private readonly int[] nativeIntentOffsets;
     private readonly IPluginLog log;
+    private readonly IChatGui chat;
+    private readonly IToastGui toast;
+    private readonly Dictionary<string, uint> quietErrors = [];
+    private const long ErrorCreditLifetimeMs = 2_000;
+    private sealed record ErrorCredit(PartyFinderOutstanding Request, long Tick);
+    private readonly List<ErrorCredit> errorCredits = [];
     private readonly object gate = new();
     private readonly PartyFinderQueryRouter router = new();
     private const string HandoffKey = "DuckbillTweak.PartyFinderQuery.Outstanding.v1";
@@ -33,18 +44,33 @@ internal sealed unsafe class PartyFinderQuery : IDisposable
     private readonly Queue<PartyFinderDetails> completed = new();
     private readonly Dictionary<ulong, long> recent = [];
     private bool enabled, accepting, disposed, failed, stopping;
-    private long activeSince, lastNativeRequest, lastSent;
+    private long activeSince, lastNativeRequest, lastNativeDispatch, lastSent;
     private string lastTrace = "";
     private PartyFinderOutstanding[]? published;
     private string runtimeFailure = "";
     public bool Failed { get { lock (gate) return failed; } }
-    public bool TransportPending { get { lock (gate) return router.HasOutstanding; } }
+    public bool TransportPending { get { lock (gate) return router.HasOutstanding || errorCredits.Any(c => Environment.TickCount64 - c.Tick < ErrorCreditLifetimeMs); } }
     private readonly string contractDiagnostic;
     public string Diagnostic { get { lock (gate) return contractDiagnostic + runtimeFailure; } }
 
-    public PartyFinderQuery(IGameInteropProvider interop, NativeCodeResult<PartyFinderQueryLayout> contract, IPluginLog log)
+    public PartyFinderQuery(IGameInteropProvider interop, NativeCodeResult<PartyFinderQueryLayout> contract, IPluginLog log,
+        IChatGui chat, IDataManager data, IToastGui toast)
     {
         this.log = log;
+        this.chat = chat;
+        this.toast = toast;
+        // The detail failure is emitted as row 974 through both formatted chat and ErrorToast.
+        // Row 959 is a separate lookup failure. Validate each exact KR text independently.
+        (uint Id, string Text)[] expectedErrors =
+        [
+            (959, "파티 찾기 정보를 불러오지 못했습니다."),
+            (974, "파티 모집자 정보를 불러올 수 없습니다."),
+        ];
+        foreach (var (id, text) in expectedErrors)
+        {
+            if (data.GetExcelSheet<LogMessage>().TryGetRow(id, out var row) && row.Text.ExtractText() == text)
+                quietErrors.Add(NormalizeError(text), id);
+        }
         layout = contract.Value ?? throw new InvalidOperationException(contract.Reason);
         nativeIntentOffsets = [layout.OpenPendingOffset, layout.RefreshPendingOffset, layout.IdentityPendingOffset, layout.OwnPendingOffset];
         // ldflda can emit a memory touch even for an address-only field expression.
@@ -59,7 +85,7 @@ internal sealed unsafe class PartyFinderQuery : IDisposable
             (byte*)&agent->InfoProxyCrossRealm - (byte*)agent != layout.InfoProxyOffset ||
             layout.ReplyStatusOffset >= sizeof(AgentLookingForGroup.Detailed))
             throw new InvalidOperationException("Party Finder request/receiver ClientStructs contract mismatch");
-        contractDiagnostic = contract.Reason;
+        contractDiagnostic = contract.Reason + $"; QuietLookupErrors={quietErrors.Count}/{expectedErrors.Length}";
         log.Information("Party Finder direct query initialization: local layout verified; creating request hooks");
         requests = new Hook<RequestDelegate>[3];
         try
@@ -70,8 +96,18 @@ internal sealed unsafe class PartyFinderQuery : IDisposable
             requests[2] = interop.HookFromAddress<RequestDelegate>(layout.AccountRequest, (proxy, key, argument) => NativeRequest(2, proxy, key, argument));
             log.Information("Party Finder direct query initialization: request hooks created; creating detail hook");
             receive = interop.HookFromAddress<ReceiveDelegate>(layout.ReceiveDetails, Receive);
+            chat.LogMessage += OnLogMessage;
+            chat.CheckMessageHandled += OnChatError;
+            toast.ErrorToast += OnErrorToast;
+            toast.Toast += OnNormalToast;
         }
-        catch { foreach (var hook in requests) hook?.Dispose(); throw; }
+        catch
+        {
+            chat.LogMessage -= OnLogMessage; chat.CheckMessageHandled -= OnChatError;
+            toast.ErrorToast -= OnErrorToast;
+            toast.Toast -= OnNormalToast;
+            foreach (var hook in requests) hook?.Dispose(); receive?.Dispose(); throw;
+        }
         log.Information("Party Finder direct query contract: {Reason}; OpenListing is not called", Diagnostic);
         // Only BCL value arrays survive a development reload; no plugin types, pointers or player text.
         if (AppDomain.CurrentDomain.GetData(HandoffKey) is ulong[] saved)
@@ -86,6 +122,9 @@ internal sealed unsafe class PartyFinderQuery : IDisposable
         lock (gate)
         {
             lastNativeRequest = Environment.TickCount64;
+            lastNativeDispatch = lastNativeRequest;
+            // A real user request invalidates any unused credit from an earlier background failure.
+            errorCredits.Clear();
             try { token = router.TrackNative((PartyFinderQueryKind)kind, key, lastNativeRequest, accepting); }
             catch (Exception exception) { Fail(exception); }
         }
@@ -107,12 +146,13 @@ internal sealed unsafe class PartyFinderQuery : IDisposable
                 router.RetirePreview(); snapshots.Clear(); completed.Clear(); recent.Clear();
                 lastNativeRequest = now;
             }
+            errorCredits.RemoveAll(c => now - c.Tick >= ErrorCreditLifetimeMs);
             var expired = router.Advance(now);
             if (expired != 0 && accepting) completed.Enqueue(Unavailable(expired, now));
             accepting = wanted && !failed;
             if (!accepting) { completed.Clear(); snapshots.Clear(); }
             // Display waiting is bounded; late positive replies retain a separate, bounded ownership record.
-            var keep = accepting || router.HasOutstanding;
+            var keep = accepting || router.HasOutstanding || errorCredits.Count != 0;
             if (keep != enabled)
             {
                 if (keep)
@@ -222,8 +262,19 @@ internal sealed unsafe class PartyFinderQuery : IDisposable
                         throw new InvalidOperationException("Party Finder detail snapshot unreadable");
                     var detail = MemoryMarshal.Read<AgentLookingForGroup.Detailed>(bytes);
                     var intent = !TryReadNativeIntent(agent, out var nativeIntent) || nativeIntent;
+                    var outstanding = router.Snapshot();
                     var route = router.Receive(new(detail.ListingId, detail.LeaderContentId, detail.LeaderAccountId), intent);
                     forward = route.Forward;
+                    if (!forward && !route.Ambiguous && !intent && bytes[layout.ReplyStatusOffset] != 1)
+                    {
+                        var own = detail.ListingId != 0 ? outstanding.FirstOrDefault(p => p.Id == detail.ListingId)
+                            : outstanding.Length == 1 ? outstanding[0] : default;
+                        if (own.Id != 0 && own.Sent > lastNativeDispatch && errorCredits.All(c => c.Request != own))
+                        {
+                            if (errorCredits.Count >= 64) errorCredits.RemoveAt(0);
+                            errorCredits.Add(new(own, Environment.TickCount64));
+                        }
+                    }
                     Trace($"Reply: HasId={detail.ListingId != 0}; Preview={route.CapturePreview}; Observed={route.ObserveNative}; Forward={forward}; Status={bytes[layout.ReplyStatusOffset]}; Ambiguous={route.Ambiguous}");
                     if (route.Ambiguous)
                     {
@@ -249,6 +300,59 @@ internal sealed unsafe class PartyFinderQuery : IDisposable
             }
         }
         if (forward) receive.Original(agent, pointer);
+    }
+
+    private void OnLogMessage(ILogMessage message)
+    {
+        if (quietErrors.ContainsValue(message.LogMessageId) && TryMuteLookupError($"Log/Row{message.LogMessageId}"))
+            message.PreventOriginal();
+    }
+
+    private void OnChatError(IHandleableChatMessage message)
+    {
+        // Some server error paths print already formatted chat instead of passing through LogMessage.
+        if (message.LogKind is XivChatType.ErrorMessage or XivChatType.SystemError or XivChatType.SystemMessage &&
+            quietErrors.TryGetValue(NormalizeError(message.OriginalMessage.ExtractText()), out var row) &&
+            TryMuteLookupError($"Chat/{(ushort)message.LogKind}/Row{row}")) message.PreventOriginal();
+    }
+
+    private void OnErrorToast(ref SeString message, ref bool isHandled)
+    {
+        if (!isHandled && quietErrors.TryGetValue(NormalizeError(message.TextValue), out var row) &&
+            TryMuteLookupError($"ErrorToast/Row{row}")) isHandled = true;
+    }
+
+    private void OnNormalToast(ref SeString message, ref ToastOptions options, ref bool isHandled)
+    {
+        if (!isHandled && quietErrors.TryGetValue(NormalizeError(message.TextValue), out var row) &&
+            TryMuteLookupError($"NormalToast/Row{row}")) isHandled = true;
+    }
+
+    private static string NormalizeError(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c) &&
+        !char.IsControl(c) && char.GetUnicodeCategory(c) != UnicodeCategory.PrivateUse));
+
+    private bool TryMuteLookupError(string source)
+    {
+        lock (gate)
+        {
+            Trace($"LookupErrorObserved: Source={source}; NativePending={router.NativePending}; Outstanding={router.HasOutstanding}; Credits={errorCredits.Count}");
+            var agent = AgentLookingForGroup.Instance();
+            if (disposed || !enabled || router.NativePending != 0 ||
+                agent is null || !TryReadNativeIntent((nint)agent, out var nativeIntent) || nativeIntent) return false;
+            var now = Environment.TickCount64;
+            errorCredits.RemoveAll(c => now - c.Tick >= ErrorCreditLifetimeMs);
+            PartyFinderOutstanding own;
+            if (!router.TryGetExclusiveOutstanding(out own))
+            {
+                // A single failed lookup can queue both chat and an error toast. The short-lived credit
+                // covers those outputs, and any native request invalidates it before native dispatch.
+                if (router.HasOutstanding || errorCredits.Count == 0) return false;
+                own = errorCredits[^1].Request;
+            }
+            if (own.Sent <= lastNativeDispatch) return false;
+            Trace("BackgroundLookupErrorSuppressed");
+            return true;
+        }
     }
 
     private void PersistOwnership()
@@ -318,7 +422,12 @@ internal sealed unsafe class PartyFinderQuery : IDisposable
             disposed = true; accepting = false;
             foreach (var hook in requests) hook.Disable();
             receive.Disable(); PersistOwnership(); router.Clear(); snapshots.Clear(); completed.Clear(); recent.Clear();
+            errorCredits.Clear();
         }
+        chat.LogMessage -= OnLogMessage;
+        chat.CheckMessageHandled -= OnChatError;
+        toast.ErrorToast -= OnErrorToast;
+        toast.Toast -= OnNormalToast;
         foreach (var hook in requests) hook.Dispose();
         receive.Dispose();
     }

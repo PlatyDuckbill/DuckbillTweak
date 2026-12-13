@@ -23,7 +23,7 @@ internal sealed class NativeRuntimeCode(ISigScanner scanner, bool originalText =
     /// <summary>Resolves every code contract once at load. A failure only disables its own feature.</summary>
     public static (NativeCodeResult<NativePatch[]> Pvp, NativeCodeResult<ExchangeCurrencyLayout> Exchange,
         NativeCodeResult<ChatTextLayout> ChatText, NativeCodeResult<ExchangeItemLayout> ExchangeItem,
-        NativeCodeResult<PartyFinderQueryLayout> PartyFinderQuery) Inspect(ISigScanner scanner)
+        NativeCodeResult<PartyFinderQueryLayout> PartyFinderQuery, NativeCodeResult<ChatLogRefreshLayout> ChatRefresh) Inspect(ISigScanner scanner)
     {
         var reader = new NativeRuntimeCode(scanner);
         return (Guard(() => NativeCode.ResolvePvpBubbles(reader)), Guard(() => NativeCode.ResolveExchangeCurrency(reader)),
@@ -32,7 +32,7 @@ internal sealed class NativeRuntimeCode(ISigScanner scanner, bool originalText =
             {
                 var result = NativeCode.ResolvePartyFinderQuery(new NativeRuntimeCode(scanner, originalText: true));
                 return result with { Reason = result.Reason + $"; CodeSource={(scanner.IsCopy ? "Dalamud original .text copy" : "live .text")}" };
-            }));
+            }), Guard(() => NativeCode.ResolveChatLogRefresh(new NativeRuntimeCode(scanner, originalText: true))));
     }
 
     private static NativeCodeResult<T> Guard<T>(Func<NativeCodeResult<T>> resolve) where T : class

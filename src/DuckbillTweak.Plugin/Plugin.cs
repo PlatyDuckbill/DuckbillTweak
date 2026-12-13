@@ -105,7 +105,11 @@ public sealed class Plugin : IAsyncDalamudPlugin
             : !partyFinderPreview.Available ? new(FeatureState.ContractUnavailable, partyFinderPreview.Diagnostic)
             : conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] ? new(FeatureState.ExcludedArea)
             : partyFinderPreview.ObservationFailed ? new(FeatureState.ObservationFailed, partyFinderPreview.Diagnostic) : new(FeatureState.Ready));
-        Volatile.Write(ref featureStatuses, new(foodStatus, positionalStatus, pvpStatus, shopStatus, lootStatus, emoteStatus, emoteHudStatus, finderStatus, Environment.TickCount64));
+        var destinationStatus = Status(config.PartyFinderDestination, () => partyFinderPreview is null ? new(FeatureState.InitializationFailed)
+            : !partyFinderPreview.DestinationAvailable ? new(FeatureState.ContractUnavailable, partyFinderPreview.DestinationDiagnostic)
+            : conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] ? new(FeatureState.ExcludedArea)
+            : partyFinderPreview.DestinationFailed ? new(FeatureState.ObservationFailed, partyFinderPreview.DestinationDiagnostic) : new(FeatureState.Ready));
+        Volatile.Write(ref featureStatuses, new(foodStatus, positionalStatus, pvpStatus, shopStatus, lootStatus, emoteStatus, emoteHudStatus, finderStatus, destinationStatus, Environment.TickCount64));
     }
 
     public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commands, IDataManager data,
@@ -184,7 +188,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
                 lootInteraction = new(events, addonLifecycle, contextMenu, gui, config, lootPopup, log);
                 bubbleOrder = new(framework, client, log);
                 try { partyFinderPreview = new(partyFinderGui, framework, client, playerState, conditions, gui, data, config, log,
-                    code.ChatText, interop, code.PartyFinderQuery, textures); }
+                    code.ChatText, interop, code.PartyFinderQuery, textures, chat, code.ChatRefresh, toast); }
                 catch (Exception exception) { log.Error(exception, "Read-only Party Finder preview initialization failed; other features remain active"); }
                 emoteFollow = new(contextMenu, framework, objects, client, targets, conditions, data, chat, log, config, Save);
                 try

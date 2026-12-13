@@ -8,4 +8,5 @@ internal enum FeatureState
 }
 internal sealed record FeatureStatus(FeatureState State, string Diagnostic = "");
 internal sealed record FeatureStatuses(FeatureStatus Food, FeatureStatus Positional, FeatureStatus Pvp,
-    FeatureStatus Merchant, FeatureStatus Loot, FeatureStatus Emote, FeatureStatus EmoteStatus, FeatureStatus PartyFinder, long Tick);
+    FeatureStatus Merchant, FeatureStatus Loot, FeatureStatus Emote, FeatureStatus EmoteStatus, FeatureStatus PartyFinder,
+    FeatureStatus PartyFinderDestination, long Tick);

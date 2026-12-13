@@ -1,5 +1,32 @@
 [
   {
+    "Version": "0.5.2.0",
+    "BilingualGitHub": true,
+    "Date": "2026-12-14",
+    "TitleKorean": "모집 링크 옆 목적지 표시",
+    "TitleEnglish": "Destinations beside recruitment links",
+    "SummaryKorean": "채팅 모집 링크에 마우스를 올리지 않아도 목적지를 바로 확인할 수 있습니다.",
+    "SummaryEnglish": "See destinations beside chat recruitment links without hovering.",
+    "Korean": [
+      "설정 → 소셜의 「모집 링크 옆 목적지 표시」를 켜면 새로 수신하거나 현재 화면에 보이는 모집을 자동 조회하고 목적지를 옅은 회색으로 표시합니다. 호버 미리보기와 별도로 켜며 기본 꺼짐인 실험적 기능입니다.",
+      "조회할 수 없는 링크에는 「조회 불가」, 종료가 확인된 모집에는 「모집 종료」를 표시합니다. 자동·호버 조회의 오류 채팅과 알림은 숨기고, 직접 클릭한 조회의 오류는 그대로 표시합니다."
+    ],
+    "English": [
+      "Enable Destinations beside recruitment links in Settings → Social to look up newly received or currently visible listings and display their destinations in muted gray. This experimental option is separate from hover previews and off by default.",
+      "Show Unavailable for failed lookups and Recruitment ended when confirmed. Hide chat errors and alerts from background and hover lookups while preserving errors from manual clicks."
+    ],
+    "OtherKorean": [
+      "자동 조회는 같은 링크를 한 번만 요청하고 최소 2초 간격으로 차례로 처리하며 실패해도 자동 재시도하지 않습니다. 임무 중이나 지역 이동 중에는 신규 조회를 중단합니다.",
+      "표시 정보는 조회 당시 기준으로 최대 10분 보관합니다. 호버 상세는 약 10초마다 다시 조회할 수 있으며 지역 이동·재로드 후에는 화면의 링크를 다시 조회할 수 있습니다.",
+      "동시 조회 오류와 재로드 중 매우 늦은 응답을 완전히 구분하지 못하는 제한은 남아 있습니다. 문제가 생기면 모집 표시와 미리보기를 끄고 기본 모집 링크를 이용해 주세요."
+    ],
+    "OtherEnglish": [
+      "Automatic lookup requests each link once, at least 2 seconds apart, without automatic retries on failure. No new lookups are sent inside duties or during area transitions.",
+      "Displayed information reflects the lookup time and is retained for up to 10 minutes. Hover details can refresh about every 10 seconds; area changes and reloads can query visible links again.",
+      "Simultaneous lookup errors and very late replies during reloads still have correlation limits. If problems occur, disable destination labels and hover previews and use normal recruitment links."
+    ]
+  },
+  {
     "Version": "0.5.1.0",
     "BilingualGitHub": true,
     "Date": "2026-12-10",

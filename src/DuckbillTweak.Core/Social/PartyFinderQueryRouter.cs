@@ -26,6 +26,14 @@ public sealed class PartyFinderQueryRouter
     public int NativePending => native.Count;
     public ulong PreviewId => preview;
 
+    public bool TryGetExclusiveOutstanding(out PartyFinderOutstanding request)
+    {
+        request = default;
+        if (native.Count != 0 || previews.Count != 1) return false;
+        request = previews[0];
+        return true;
+    }
+
     public bool Begin(ulong id, long now)
     {
         if (Pending || id == 0 || native.Count != 0 || previews.Count >= Capacity || previews.Any(p => p.Id == id)) return false;

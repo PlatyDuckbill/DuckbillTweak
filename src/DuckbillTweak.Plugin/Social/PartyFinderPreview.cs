@@ -29,21 +29,26 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
     private readonly PartyFinderQuery? query;
     private readonly PartyFinderRosterPresenter rosterPresenter;
     private readonly PartyFinderPreviewUi ui;
+    private readonly PartyFinderDestination? destinations;
     private readonly string queryFailure = "";
     private readonly object gate = new();
     private readonly Dictionary<ulong, Listing> listings = [];
+    private readonly Dictionary<ulong, PartyFinderDestinationValue> lookupFailures = [];
     private Preview? preview;
     private MouseCapture? mouseCapture;
     private bool accepting, disposed, stopping;
     private ulong character;
     private uint territory, lastHovered;
-    private long lastRead, lastCleanup, lastDescription, hoverStarted, failedAt;
+    private long lastRead, lastCleanup, lastDescription, hoverStarted, failedAt, lastVisibleScan;
     private ulong failedId;
     private PartyFinderRequestState lastRequestState;
     private long previewGeneration;
     private PartyFinderCard? lastCard;
     private string lastLanguage = "";
     public bool Available => reader.Available;
+    public bool DestinationAvailable => destinations?.Available == true && query is not null;
+    public bool DestinationFailed => destinations?.Failed == true || query?.Failed == true;
+    public string DestinationDiagnostic => (destinations?.Diagnostic ?? "NotInitialized") + "; Query=" + (query?.Diagnostic ?? queryFailure);
     public string Diagnostic => reader.Diagnostic + "; Query=" + (query?.Diagnostic ?? queryFailure);
     public bool ObservationFailed { get; private set; }
 #if DEBUG
@@ -54,19 +59,23 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
     public PartyFinderPreview(IPartyFinderGui partyFinder, IFramework framework, IClientState client,
         IPlayerState player, ICondition conditions, IGameGui gui, IDataManager data, Configuration config,
         IPluginLog log, NativeCodeResult<ChatTextLayout> contract, IGameInteropProvider interop,
-        NativeCodeResult<PartyFinderQueryLayout> queryContract, ITextureProvider textures)
+        NativeCodeResult<PartyFinderQueryLayout> queryContract, ITextureProvider textures, IChatGui chat,
+        NativeCodeResult<ChatLogRefreshLayout> refreshContract, IToastGui toast)
     {
         this.partyFinder = partyFinder; this.framework = framework; this.client = client; this.player = player;
         this.conditions = conditions; this.data = data; this.config = config; this.log = log;
         rosterPresenter = new(data);
         ui = new(textures, config);
         reader = new(gui, contract);
-        try { query = new(interop, queryContract, log); }
+        try { query = new(interop, queryContract, log, chat, data, toast); }
         catch (Exception exception)
         {
             queryFailure = exception.Message;
             log.Error(exception, "Party Finder direct query unavailable; received cache remains usable");
         }
+        try { destinations = new(chat, gui, framework, interop, config, log, refreshContract); }
+        catch (Exception exception) { log.Error(exception, "Party Finder destination display unavailable; hover preview remains active"); }
+        log.Information("Party Finder destination display: Available={Available}; {Diagnostic}", DestinationAvailable, DestinationDiagnostic);
         log.Information("Party Finder preview contract: Available={Available}; Hover={HoverReason}; DirectQuery={Query}",
             Available, reader.Diagnostic, query is not null);
         try { partyFinder.ReceiveListing += ReceiveListing; framework.Update += Update; }
@@ -99,7 +108,8 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
         var nextCharacter = inSession ? player.ContentId : 0;
         var nextTerritory = inSession ? client.TerritoryType : 0;
         var sessionChanged = character != nextCharacter || territory != nextTerritory;
-        var ready = !stopping && config.PartyFinderPreview && Available && inSession;
+        var ready = !stopping && inSession &&
+            ((config.PartyFinderPreview && Available) || (config.PartyFinderDestination && DestinationAvailable && !DestinationFailed));
         if (!ready || sessionChanged)
         {
             Clear();
@@ -111,7 +121,11 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
         try
         {
             query?.Update(ready, sessionChanged);
-            if (!ready) return;
+            if (!ready)
+            {
+                destinations?.Update(false, sessionChanged, 0, 0, [], DestinationFor, Request);
+                return;
+            }
             if (now - lastRead < 50) return;
             lastRead = now;
             while (query?.TryTake(out var result) == true && result is not null)
@@ -119,8 +133,11 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
                 if (!result.Available)
                 {
                     failedId = result.Id; failedAt = now; lastDescription = 0;
+                    if (result.Id != 0 && (lookupFailures.Count < 256 || lookupFailures.ContainsKey(result.Id)))
+                        lookupFailures[result.Id] = new(null, result.Tick, PartyFinderNotice.Unavailable);
                     continue;
                 }
+                lookupFailures.Remove(result.Id);
                 lock (gate) listings[result.Id] = new(result.Id, result.Leader, result.Comment, result.World,
                     result.Duty, result.Roulette ? DutyType.Roulette : DutyType.Normal, result.Filled, result.Total,
                     result.ItemLevel, null, (ObjectiveFlags)result.Objective, (ConditionFlags)result.Conditions,
@@ -134,9 +151,17 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
                     foreach (var id in listings.Where(pair => now - pair.Value.Tick > ListingLifetimeMs).Select(pair => pair.Key).ToArray())
                         listings.Remove(id);
                 lastCleanup = now;
+                foreach (var id in lookupFailures.Where(pair => now - pair.Value.Tick > ListingLifetimeMs).Select(pair => pair.Key).ToArray())
+                    lookupFailures.Remove(id);
             }
             var capture = Volatile.Read(ref mouseCapture);
-            var hover = capture is { Captured: true } && now - capture.Tick <= 250 ? null : reader.Read();
+            var captured = capture is { Captured: true } && now - capture.Tick <= 250;
+            var scanVisible = Available && config.PartyFinderDestination && DestinationAvailable && !DestinationFailed && now - lastVisibleScan >= 250;
+            var observedHover = Available && (scanVisible || !captured) ? reader.Read(scanVisible) : null;
+            if (scanVisible) lastVisibleScan = now;
+            var hover = captured ? null : observedHover;
+            destinations?.Update(config.PartyFinderDestination && DestinationAvailable && !DestinationFailed,
+                sessionChanged, hover?.ListingId ?? 0, hover?.Tabs ?? 0, scanVisible ? reader.VisibleLinks : null, DestinationFor, Request);
             ObservationFailed = reader.ReadFailed || query is null || query.Failed;
 #if DEBUG
             if (reader.LastRead != lastDiagnostic && now - lastDiagnosticTick >= 1000)
@@ -154,7 +179,8 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
                 hoverStarted = now; lastHovered = hover.ListingId; lastDescription = 0;
                 Volatile.Write(ref preview, null);
             }
-            if (now - hoverStarted < 350) return;
+            var requestDwell = config.PartyFinderDestination && DestinationAvailable && !DestinationFailed ? 100 : 350;
+            if (now - hoverStarted < requestDwell) return;
             Listing? listing;
             lock (gate) listings.TryGetValue(hover.ListingId, out listing);
             var hasFreshListing = listing is not null && now - listing.Tick <= ListingLifetimeMs;
@@ -164,6 +190,8 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
             {
                 failedId = 0; lastDescription = 0;
             }
+            // The inline destination may be fetched sooner; the detailed card keeps its original dwell.
+            if (now - hoverStarted < 350) return;
             if (lastDescription == 0 || lastRequestState != requestState || lastLanguage != config.UiLanguage || now - lastDescription >= 500)
             {
                 if (hasFreshListing) lastCard = Describe(listing!);
@@ -188,6 +216,22 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
             if (!ObservationFailed) log.Error(exception, "Read-only Party Finder preview failed");
             ObservationFailed = true;
         }
+    }
+
+    private PartyFinderRequestState Request(uint id) => query?.TryRequest(id) ?? PartyFinderRequestState.Unavailable;
+
+    private PartyFinderDestinationValue? DestinationFor(uint id)
+    {
+        Listing? listing;
+        lock (gate) listings.TryGetValue(id, out listing);
+        if (lookupFailures.TryGetValue(id, out var failure) && (listing is null || failure.Tick >= listing.Tick)) return failure;
+        if (listing is null || Environment.TickCount64 - listing.Tick > ListingLifetimeMs) return null;
+        if (listing.RemainingSeconds is 0) return new(null, listing.Tick, PartyFinderNotice.Ended);
+        if (listing.DutyType == DutyType.Normal && data.GetExcelSheet<ContentFinderCondition>().TryGetRow(listing.Duty, out var duty) && !duty.Name.IsEmpty)
+            return new(duty.Name.ExtractText(), listing.Tick);
+        if (listing.DutyType == DutyType.Roulette && data.GetExcelSheet<ContentRoulette>().TryGetRow(listing.Duty, out var roulette) && !roulette.Name.IsEmpty)
+            return new(roulette.Name.ExtractText(), listing.Tick);
+        return new(null, listing.Tick);
     }
 
     private PartyFinderCard Describe(Listing listing)
@@ -240,10 +284,12 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
 
     private void Clear()
     {
+        reader.Clear();
+        lookupFailures.Clear();
         lock (gate) { accepting = false; listings.Clear(); }
         Volatile.Write(ref preview, null);
         ui.Clear(Interlocked.Increment(ref previewGeneration));
-        lastHovered = 0; lastRead = 0; lastCard = null; lastDescription = 0; hoverStarted = 0;
+        lastHovered = 0; lastRead = 0; lastVisibleScan = 0; lastCard = null; lastDescription = 0; hoverStarted = 0;
         failedId = 0; failedAt = 0; lastRequestState = PartyFinderRequestState.Unavailable; ObservationFailed = false;
     }
 
@@ -252,6 +298,7 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
         stopping = true;
         Clear();
         query?.BeginShutdown();
+        destinations?.Clear();
     }
 
     public bool TransportPending => query?.TransportPending == true;
@@ -261,6 +308,7 @@ internal sealed unsafe class PartyFinderPreview : IDisposable
         disposed = true;
         partyFinder.ReceiveListing -= ReceiveListing; framework.Update -= Update;
         query?.Dispose();
+        destinations?.Dispose();
         Clear();
     }
 }
