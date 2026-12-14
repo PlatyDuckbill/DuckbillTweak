@@ -191,7 +191,39 @@ Price DecodeCatalogCost(ExchangeCost cost)
     return new(new(id ?? cost.Id, cost.Type == 1 ? ItemQuality.High : ItemQuality.Normal, cost.Collectability),
         valid ? items.GetRow(id!.Value).Name.ExtractText() : "미확인", cost.Quantity, valid);
 }
-if (args[1] == "ui-colors")
+if (args[1] == "social-location-layouts")
+{
+    var valid = 0;
+    foreach (var layout in DuckbillTweak.Plugin.Social.SocialLocationLayout.All)
+    {
+        var uld = game.GetFile<UldFile>($"ui/uld/{layout.File}.uld");
+        var available = layout.Validate(uld, out var rows);
+        var header = uld is null ? "Missing" : layout.Header(uld, id => game.GetExcelSheet<Addon>()!.GetRowOrDefault(id)?.Text.ExtractText() ?? "");
+        if (!layout.NameHover && header is not ("현재 위치" or "지역/접속")) available = false;
+        Console.WriteLine($"SocialLocation={layout.Key}; Available={available}; List={layout.ListNode}; RowNodes={rows}; HitText={layout.HitText}; Header={header}; NameHover={layout.NameHover}");
+        if (available) valid++;
+    }
+    Console.WriteLine($"SocialLocationLayouts={valid}/{DuckbillTweak.Plugin.Social.SocialLocationLayout.All.Length}");
+    if (valid != DuckbillTweak.Plugin.Social.SocialLocationLayout.All.Length) throw new InvalidDataException("A social location ULD contract failed.");
+}
+else if (args[1] == "duty-location-data")
+{
+    var conditions = game.GetExcelSheet<ContentFinderCondition>()!
+        .Where(row => row.TerritoryType.RowId != 0 && !row.Name.IsEmpty).ToArray();
+    var territories = game.GetExcelSheet<TerritoryType>()!;
+    var mapped = conditions.GroupBy(row => row.TerritoryType.RowId).ToArray();
+    var missing = mapped.Where(group => !territories.HasRow(group.Key)).ToArray();
+    var ambiguous = mapped.Where(group => group.Select(row => row.Name.ExtractText()).Distinct(StringComparer.Ordinal).Count() > 1).ToArray();
+    var display = DuckbillTweak.Plugin.Social.DutyLocationCatalog.Build(territories, conditions);
+    Console.WriteLine($"DutyLocationNamedContents={conditions.Length}; Territories={mapped.Length}; MissingTerritories={missing.Length}; MultipleNames={ambiguous.Length}");
+    foreach (var group in ambiguous.Take(10))
+        Console.WriteLine($"Territory={group.Key}; RawNames={group.Select(row => row.Name.ExtractText()).Distinct(StringComparer.Ordinal).Count()}; DisplayNames={string.Join(" / ", display[group.Key].Duties)}");
+    Console.WriteLine($"DutyLocationSummaries={ambiguous.Count(group => display[group.Key].Duties.Count == 1)}; RemainingMultipleNames={display.Count(pair => pair.Value.Duties.Count > 1)}");
+    foreach (var id in new uint[] { 0, ushort.MaxValue })
+        Console.WriteLine($"HiddenLocation={id}; HasNamedContent={mapped.Any(group => group.Key == id)}");
+    if (missing.Length != 0) throw new InvalidDataException("A content territory is missing from the KR territory sheet.");
+}
+else if (args[1] == "ui-colors")
 {
     foreach (var color in game.GetExcelSheet<UIColor>()!.Where(row => row.RowId is > 0 and <= 25))
         Console.WriteLine($"UIColor={color.RowId}; Dark={color.Dark:X8}; Light={color.Light:X8}; ClassicFF={color.ClassicFF:X8}");

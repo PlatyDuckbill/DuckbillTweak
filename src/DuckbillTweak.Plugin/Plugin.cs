@@ -70,6 +70,8 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private FeatureStatuses? featureStatuses;
     private readonly IPartyFinderGui partyFinderGui;
     private PartyFinderPreview? partyFinderPreview;
+    private NativeCameraWheelZoom? cameraWheelZoom;
+    private DutyLocationLookup? dutyLocationLookup;
     private string pvpContractReason = "", exchangeContractReason = "";
     private bool exchangeContractAvailable;
 
@@ -109,7 +111,12 @@ public sealed class Plugin : IAsyncDalamudPlugin
             : !partyFinderPreview.DestinationAvailable ? new(FeatureState.ContractUnavailable, partyFinderPreview.DestinationDiagnostic)
             : conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] ? new(FeatureState.ExcludedArea)
             : partyFinderPreview.DestinationFailed ? new(FeatureState.ObservationFailed, partyFinderPreview.DestinationDiagnostic) : new(FeatureState.Ready));
-        Volatile.Write(ref featureStatuses, new(foodStatus, positionalStatus, pvpStatus, shopStatus, lootStatus, emoteStatus, emoteHudStatus, finderStatus, destinationStatus, Environment.TickCount64));
+        var cameraStatus = Status(config.CameraWheelZoom, () => cameraWheelZoom?.Status ?? new(FeatureState.InitializationFailed));
+        var dutyLocationStatus = Status(config.DutyLocationLookup, () => dutyLocationLookup is null ? new(FeatureState.InitializationFailed)
+            : !dutyLocationLookup.Available ? new(FeatureState.ContractUnavailable, dutyLocationLookup.Diagnostic)
+            : dutyLocationLookup.Failed ? new(FeatureState.ObservationFailed, dutyLocationLookup.Diagnostic) : new(FeatureState.Ready));
+        Volatile.Write(ref featureStatuses, new(foodStatus, positionalStatus, pvpStatus, shopStatus, lootStatus, emoteStatus, emoteHudStatus,
+            finderStatus, destinationStatus, cameraStatus, dutyLocationStatus, Environment.TickCount64));
     }
 
     public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commands, IDataManager data,
@@ -190,6 +197,10 @@ public sealed class Plugin : IAsyncDalamudPlugin
                 try { partyFinderPreview = new(partyFinderGui, framework, client, playerState, conditions, gui, data, config, log,
                     code.ChatText, interop, code.PartyFinderQuery, textures, chat, code.ChatRefresh, toast); }
                 catch (Exception exception) { log.Error(exception, "Read-only Party Finder preview initialization failed; other features remain active"); }
+                try { cameraWheelZoom = new(framework, client, conditions, interop, config, log); }
+                catch (Exception exception) { log.Error(exception, "Camera wheel adjustment initialization failed; other features remain active"); }
+                try { dutyLocationLookup = new(framework, client, playerState, conditions, gui, data, config, log); }
+                catch (Exception exception) { log.Error(exception, "Duty location lookup initialization failed; other features remain active"); }
                 emoteFollow = new(contextMenu, framework, objects, client, targets, conditions, data, chat, log, config, Save);
                 try
                 {
@@ -304,6 +315,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         using var theme = new ThemeScope(ThemeScope.IsLight(config.Theme), appearance.Brightness, appearance.Depth, appearance.Transparency);
         windows.Draw();
         partyFinderPreview?.Draw();
+        dutyLocationLookup?.Draw();
     }
     private void OpenSettings() => _ = framework.Run(() => { if (!disposed && settings is not null) settings.IsOpen = true; });
     private void OnCommand(string command, string arguments)
@@ -360,7 +372,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
 #if DEBUG
             probe.Dispose(); emoteProbe.Dispose(); emoteSync.Dispose();
 #endif
-            partyFinderPreview?.Dispose(); positional?.Dispose(); emoteFollow?.Dispose(); nativeEmoteStatus?.Dispose(); emoteStatus?.Dispose(); foodReadyCheck?.Dispose(); food?.Dispose(); bubbleOrder?.Dispose(); bubbles?.Dispose(); lootInteraction?.Dispose(); shop?.Dispose();
+            partyFinderPreview?.Dispose(); cameraWheelZoom?.Dispose(); dutyLocationLookup?.Dispose(); positional?.Dispose(); emoteFollow?.Dispose(); nativeEmoteStatus?.Dispose(); emoteStatus?.Dispose(); foodReadyCheck?.Dispose(); food?.Dispose(); bubbleOrder?.Dispose(); bubbles?.Dispose(); lootInteraction?.Dispose(); shop?.Dispose();
             foreach (var exchange in exchanges) exchange.Dispose();
             merchants.Dispose(); loot.Dispose();
         });

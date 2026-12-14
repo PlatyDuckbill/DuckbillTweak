@@ -125,4 +125,15 @@
   <data name="PartyFinderPreviewDescription" xml:space="preserve"><value>채팅 모집 링크에 0.35초 동안 마우스를 올리면 창을 열지 않고 설명·인원·조건을 표시합니다. 기본 꺼짐이며 임무 인스턴스 안에서는 동작하지 않습니다. 동시 조회 오류나 재로드 중 늦은 응답이 기본 모집 화면의 오류 처리에 영향을 줄 수 있습니다. 문제가 생기면 이 기능을 끄고 기본 모집 링크를 이용해 주세요.</value></data>
   <data name="PartyFinderDestination" xml:space="preserve"><value>모집 링크 옆 목적지 표시 (실험적)</value></data>
   <data name="PartyFinderDestinationDescription" xml:space="preserve"><value>수신하거나 현재 채팅 화면에 보이는 모집 링크를 한 번 자동 조회하고, 확인한 목적지를 링크 옆에 옅은 회색으로 표시합니다. 조회 전에는 원래 링크를 유지하고, 실패하면 ‘조회 불가’, 종료가 확인되면 ‘모집 종료’를 표시합니다. 여러 링크는 최소 2초 간격으로 차례로 조회하며 자동 재시도하지 않습니다. 호버 미리보기와 별도로 켜며 기본 꺼짐입니다. 표시 정보는 조회 당시 기준으로 최대 10분 보관합니다. 자동·호버 조회의 오류 알림은 숨기며 직접 클릭한 오류는 표시합니다. 임무 중에는 신규 조회를 중단합니다. 동시 조회와 매우 늦은 응답의 구분에는 제한이 있습니다.</value></data>
+  <data name="CameraSection" xml:space="preserve"><value>카메라</value></data>
+  <data name="CameraWheelZoom" xml:space="preserve"><value>마우스 휠 줌 세분화</value></data>
+  <data name="CameraWheelZoomDescription" xml:space="preserve"><value>스크롤 한 번의 확대·축소량을 줄여 카메라 거리를 더 세밀하게 조절합니다. 기본 이동량은 25%이며 세부 설정에서 바꿀 수 있습니다. 일반 카메라의 휠 줌에만 적용하고 원래 최소·최대 거리를 따릅니다.</value></data>
+  <data name="CameraWheelZoomScale" xml:space="preserve"><value>스크롤 한 번의 이동량 · 게임 기본값 대비</value></data>
+  <data name="CameraWheelZoomHint" xml:space="preserve"><value>25%는 기본의 1/4, 100%는 게임 기본 이동량입니다. 키보드·패드 줌에는 적용하지 않으며 연출·그룹 포즈·특수 카메라에서는 중단합니다.</value></data>
+  <data name="DutyLocationLookup" xml:space="preserve"><value>다른 사람의 임무 지역 확인 (실험적)</value></data>
+  <data name="DutyLocationDescription" xml:space="preserve"><value>구성원 목록의 현재 위치 칸에 약 0.25초 마우스를 올리면 임무 이름만 표시합니다. 위치 칸이 없는 목록은 이름에 올립니다. 일반 지역에서는 표시하지 않으며 추정·후보를 짧게 구분합니다. 임무 중인 것은 확인되지만 장소를 모르면 ‘확인 불가’로 표시합니다. 추가 서버 요청은 없습니다.</value></data>
+  <data name="DutyLocationUnknown" xml:space="preserve"><value>확인 불가</value></data>
+  <data name="DutyLocationCandidates" xml:space="preserve"><value>후보</value></data>
+  <data name="DutyLocationEstimatedCandidates" xml:space="preserve"><value>추정 후보</value></data>
+  <data name="DutyLocationEstimate" xml:space="preserve"><value>추정 · {0}</value></data>
 </root>

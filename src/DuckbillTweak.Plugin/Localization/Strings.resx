@@ -125,4 +125,15 @@ Ownership unknown</value></data>
   <data name="PartyFinderPreviewDescription" xml:space="preserve"><value>Hover a chat recruitment link for 0.35 seconds to show its description, members and requirements without opening a window. Starts disabled and is unavailable inside duty instances. Simultaneous lookup errors or late replies during a plugin reload may affect the game's recruitment error handling. Disable this feature and use the normal recruitment link if problems occur.</value></data>
   <data name="PartyFinderDestination" xml:space="preserve"><value>Destinations beside recruitment links (experimental)</value></data>
   <data name="PartyFinderDestinationDescription" xml:space="preserve"><value>Look up received or currently visible recruitment links once and show destinations in muted gray beside them. Keep the original link before lookup; show ‘Unavailable’ on failure or ‘Recruitment ended’ when confirmed. Query links in order at least 2 seconds apart without automatic retries. Enabled separately from hover previews and off by default. Displayed information reflects the last lookup and is retained for up to 10 minutes. Hide background and hover lookup error alerts while preserving manual-click errors. No new lookups inside duties. Simultaneous lookups and very late replies still have correlation limits.</value></data>
+  <data name="CameraSection" xml:space="preserve"><value>Camera</value></data>
+  <data name="CameraWheelZoom" xml:space="preserve"><value>Finer mouse wheel zoom</value></data>
+  <data name="CameraWheelZoomDescription" xml:space="preserve"><value>Reduce the zoom distance per scroll for finer camera adjustment. Defaults to 25% of the normal step; adjust it in Details. Applies to wheel zoom on the normal camera and follows the game's original distance limits.</value></data>
+  <data name="CameraWheelZoomScale" xml:space="preserve"><value>Distance per scroll · percentage of game default</value></data>
+  <data name="CameraWheelZoomHint" xml:space="preserve"><value>25% is one quarter of the default; 100% is the normal step. Keyboard and gamepad zoom are unchanged. Suspended during cutscenes, group pose and special cameras.</value></data>
+  <data name="DutyLocationLookup" xml:space="preserve"><value>Other players' duty locations (experimental)</value></data>
+  <data name="DutyLocationDescription" xml:space="preserve"><value>Hover over current location in a member list for about 0.25 seconds to see only the duty name. Hover over the name in lists without a location column. Nothing is shown for ordinary areas; estimates and candidates have short labels. Show Unknown only when duty status is known but the location is not. No extra server requests.</value></data>
+  <data name="DutyLocationUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="DutyLocationCandidates" xml:space="preserve"><value>Candidates</value></data>
+  <data name="DutyLocationEstimatedCandidates" xml:space="preserve"><value>Estimated candidates</value></data>
+  <data name="DutyLocationEstimate" xml:space="preserve"><value>Estimated · {0}</value></data>
 </root>

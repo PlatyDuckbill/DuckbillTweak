@@ -16,6 +16,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool LootRolls { get; set; }
     public bool PartyFinderPreview { get; set; }
     public bool PartyFinderDestination { get; set; }
+    public bool CameraWheelZoom { get; set; }
+    public int CameraWheelZoomPercent { get; set; } = 25;
+    public bool DutyLocationLookup { get; set; }
     public int PartyFinderPreviewVersion { get; set; }
     /// <summary>Master switch for the combo/positional FlyText (settings "측후·콤보 표시").</summary>
     public bool PositionalFlyText { get; set; }

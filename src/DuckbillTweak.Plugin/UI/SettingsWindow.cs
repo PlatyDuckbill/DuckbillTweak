@@ -15,7 +15,7 @@ internal sealed class SettingsWindow : Window
     private readonly Action<uint, Vector2>? drawGameIcon;
     private readonly bool pvpAvailable, exchangeAvailable, positionalAvailable, foodAvailable;
     private readonly Func<FeatureStatuses?>? runtimeStatus;
-    private bool showFood, showColors, showSocial;
+    private bool showFood, showColors, showSocial, showCamera;
     private Vector3 colorDraft;
     public bool SaveFailed { get; set; }
 
@@ -52,6 +52,10 @@ internal sealed class SettingsWindow : Window
             UiWidgets.Section(T.AppearanceStyle);
             Appearance();
             UiWidgets.Secondary(T.SettingsSummary);
+            UiWidgets.MajorSection(T.CameraSection);
+            Feature(T.CameraWheelZoom, T.CameraWheelZoomDescription, config.CameraWheelZoom, v => change(c => c.CameraWheelZoom = v), () => showCamera = !showCamera);
+            DrawStatus(Current(runtime?.CameraWheelZoom));
+            if (showCamera) DetailGroup("CameraDetails", MeasureCameraDetails, CameraSettings);
             UiWidgets.MajorSection(T.Combat);
             Feature(T.Food, T.FoodDescription, config.FoodReminder, v => change(c => c.FoodReminder = v), () => showFood = !showFood);
             DrawStatus(Current(runtime?.Food));
@@ -71,6 +75,8 @@ internal sealed class SettingsWindow : Window
             Feature(T.Loot, T.LootDescription, config.LootRolls, v => change(c => c.LootRolls = v));
             DrawStatus(Current(runtime?.Loot));
             UiWidgets.MajorSection(T.Social);
+            Feature(T.DutyLocationLookup, T.DutyLocationDescription, config.DutyLocationLookup, v => change(c => c.DutyLocationLookup = v));
+            DrawStatus(Current(runtime?.DutyLocation));
             Feature(T.PartyFinderDestination, T.PartyFinderDestinationDescription, config.PartyFinderDestination, v => change(c => c.PartyFinderDestination = v));
             DrawStatus(Current(runtime?.PartyFinderDestination));
             Feature(T.PartyFinderPreview, T.PartyFinderPreviewDescription, config.PartyFinderPreview, v => change(c => c.PartyFinderPreview = v));
@@ -168,6 +174,18 @@ internal sealed class SettingsWindow : Window
             UiText.Get(T.AppearanceReset), UiText.Get(T.AppearanceDetails)) is { } adjustment)
             change(c => { c.ThemeBrightness = adjustment.Brightness; c.ThemeDepth = adjustment.Depth; c.ThemeTransparency = adjustment.Transparency; });
     }
+
+    private void CameraSettings()
+    {
+        UiWidgets.Secondary(T.CameraWheelZoomScale);
+        var percent = Math.Clamp(config.CameraWheelZoomPercent, 5, 100);
+        ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.GetFontSize() * 20));
+        if (ImGui.SliderInt("###WheelZoomPercent", ref percent, 5, 100, "%d%%"))
+            change(c => c.CameraWheelZoomPercent = percent);
+        UiWidgets.Secondary(T.CameraWheelZoomHint);
+    }
+    private static float MeasureCameraDetails(float width) => WrappedHeight(T.CameraWheelZoomScale, width) +
+        ImGui.GetFrameHeight() + WrappedHeight(T.CameraWheelZoomHint, width) + ImGui.GetStyle().ItemSpacing.Y * 3;
 
     private void FoodSettings()
     {
