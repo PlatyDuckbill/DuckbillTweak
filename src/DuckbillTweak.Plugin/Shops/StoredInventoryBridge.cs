@@ -7,6 +7,7 @@ using DuckbillTweak.Core.Shops;
 namespace DuckbillTweak.Plugin.Shops;
 
 internal enum StorageRole { Personal, Appearance, Shared, Listed, Equipped }
+internal enum StoredItemArea { Saddlebag, Retainer }
 internal sealed record StoredLocation(string Name, long Quantity, StorageRole Role);
 internal sealed record StoredCurrency(bool Available, IReadOnlyList<StoredLocation> Locations)
 {
@@ -24,6 +25,9 @@ internal sealed class StoredInventoryBridge
     private Dictionary<CurrencyKey, List<StoredLocation>> currencies = [];
     private HashSet<uint> owned = [];
     private HashSet<uint> appearances = [];
+    // Quantity records for chat links, including all qualities. Current live bags/equipment are excluded.
+    public IReadOnlyDictionary<(uint Item, StoredItemArea Area), long> RecordedItems { get; private set; }
+        = new Dictionary<(uint, StoredItemArea), long>();
     private ulong character;
     private long lastRead;
     private bool failed;
@@ -62,6 +66,7 @@ internal sealed class StoredInventoryBridge
             var nextOwned = new HashSet<uint>();
             var nextAppearances = new HashSet<uint>();
             var quantities = new Dictionary<(CurrencyKey Key, string Name, StorageRole Role), long>();
+            var itemQuantities = new Dictionary<(uint Item, StoredItemArea Area), long>();
             var seen = new HashSet<(ulong Owner, ulong Container, ulong Slot)>();
             var retainerNumber = 0;
             var itemCount = 0;
@@ -83,6 +88,17 @@ internal sealed class StoredInventoryBridge
                     if (!seen.Add((owner, row[20], row[22])))
                         throw new InvalidDataException("Duplicate storage slot.");
                     itemCount++;
+                    StoredItemArea? area = row[20] switch
+                    {
+                        4000 or 4001 or 4100 or 4101 when owner == character => StoredItemArea.Saddlebag,
+                        >= 10000 and <= 10006 or 11000 or 12000 or 12001 when owner != character && retainer => StoredItemArea.Retainer,
+                        _ => null,
+                    };
+                    if (area is { } storedArea)
+                    {
+                        var itemKey = ((uint)row[2], storedArea);
+                        itemQuantities[itemKey] = checked(itemQuantities.GetValueOrDefault(itemKey) + (long)row[3]);
+                    }
                     if (place.Value.Role is StorageRole.Personal or StorageRole.Listed) nextOwned.Add((uint)row[2]);
                     if (place.Value.Role == StorageRole.Appearance) nextAppearances.Add((uint)row[2]);
                     // Collectable quality is not ordinary currency; do not count it as NQ.
@@ -96,6 +112,7 @@ internal sealed class StoredInventoryBridge
             var next = quantities.GroupBy(x => x.Key.Key).ToDictionary(g => g.Key,
                 g => g.Select(x => new StoredLocation(x.Key.Name, x.Value, x.Key.Role)).OrderBy(x => x.Name).ToList());
             currencies = next; owned = nextOwned; appearances = nextAppearances; Available = true; failed = false;
+            RecordedItems = itemQuantities;
             if (reported != (scope.Count, itemCount))
             {
                 reported = (scope.Count, itemCount);
@@ -127,6 +144,10 @@ internal sealed class StoredInventoryBridge
         _ => null,
     };
 
-    private void Invalidate() { Available = false; currencies.Clear(); owned.Clear(); appearances.Clear(); }
+    private void Invalidate()
+    {
+        Available = false; currencies.Clear(); owned.Clear(); appearances.Clear();
+        RecordedItems = new Dictionary<(uint, StoredItemArea), long>();
+    }
     public void Clear() { Invalidate(); character = 0; lastRead = 0; failed = false; reported = null; }
 }

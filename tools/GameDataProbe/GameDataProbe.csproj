@@ -5,6 +5,8 @@
     <DalamudLibPath Condition="'$(DalamudLibPath)' == ''">$(DALAMUD_HOME)</DalamudLibPath>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/DuckbillTweak.Plugin/Achievements/AchievementCatalog.cs" Link="AchievementCatalog.cs" />
+    <Compile Include="../../src/DuckbillTweak.Plugin/Achievements/AchievementLayout.cs" Link="AchievementLayout.cs" />
     <Compile Include="../../src/DuckbillTweak.Plugin/Native/NativeCode.cs" Link="NativeCode.cs" />
     <Compile Include="../../src/DuckbillTweak.Plugin/Social/SocialLocationLayouts.cs" Link="SocialLocationLayouts.cs" />
     <Compile Include="../../src/DuckbillTweak.Plugin/Social/DutyLocationCatalog.cs" Link="DutyLocationCatalog.cs" />

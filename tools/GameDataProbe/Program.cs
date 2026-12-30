@@ -191,7 +191,66 @@ Price DecodeCatalogCost(ExchangeCost cost)
     return new(new(id ?? cost.Id, cost.Type == 1 ? ItemQuality.High : ItemQuality.Normal, cost.Collectability),
         valid ? items.GetRow(id!.Value).Name.ExtractText() : "미확인", cost.Quantity, valid);
 }
-if (args[1] == "social-location-layouts")
+if (args[1] == "achievement-search-data")
+{
+    var source = game.GetExcelSheet<Achievement>()!.ToArray();
+    var entries = DuckbillTweak.Plugin.Achievements.AchievementCatalog.Build(source);
+    var index = new DuckbillTweak.Core.Achievements.AchievementSearchIndex(entries);
+    var expected = source.Where(row => row.RowId != 0 && !row.Name.IsEmpty && row.AchievementCategory.RowId != 0).ToArray();
+    if (entries.Count != expected.Length || entries.Select(row => row.Id).Distinct().Count() != expected.Length)
+        throw new InvalidDataException("Achievement catalog coverage/IDs differ from KR source");
+    var byId = entries.ToDictionary(row => row.Id);
+    var variants = 0;
+    foreach (var row in expected)
+    {
+        var entry = byId[row.RowId];
+        if (entry.Name != row.Name.ExtractText() || entry.Description != row.Description.ExtractText() ||
+            entry.Reward != (row.Item.RowId == 0 ? "" : row.Item.Value.Name.ExtractText()) ||
+            entry.Category != row.AchievementCategory.Value.Name.ExtractText() || entry.Icon != row.Icon || entry.Points != row.Points)
+            throw new InvalidDataException($"Achievement text/reward mismatch: {row.RowId}");
+        if (row.Title.RowId == 0) continue;
+        foreach (var title in new[] { row.Title.Value.Masculine.ExtractText(), row.Title.Value.Feminine.ExtractText() }
+                     .Where(text => text.Length > 0).Distinct(StringComparer.Ordinal))
+        {
+            variants++;
+            if (!entry.Title.Contains(title, StringComparison.Ordinal))
+                throw new InvalidDataException($"Achievement title variant missing: {row.RowId}");
+        }
+    }
+    var layout = DuckbillTweak.Plugin.Achievements.AchievementLayout.Validate(game.GetFile<UldFile>("ui/uld/Achievement.uld"));
+    Console.WriteLine($"AchievementCatalog={index.Count}/{expected.Length}; Titles={entries.Count(row => row.Title.Length > 0)}; TitleVariants={variants}; Rewards={entries.Count(row => row.Reward.Length > 0)}; Layout={layout}");
+    if (!layout) throw new InvalidDataException("Achievement ULD layout changed");
+    var achievementUld = game.GetFile<UldFile>("ui/uld/Achievement.uld")!;
+    var appearance = DuckbillTweak.Plugin.Achievements.AchievementLayout.Appearance(achievementUld);
+    if (game.GetFile<Lumina.Data.Files.TexFile>(appearance.TexturePath) is null)
+        throw new InvalidDataException("Achievement frame texture missing");
+    Console.WriteLine($"AchievementAppearance=Color{appearance.TextColor}; Texture={appearance.TexturePath}; Part={appearance.U},{appearance.V}/{appearance.Width}x{appearance.Height}; Borders={appearance.Left},{appearance.Top},{appearance.Right},{appearance.Bottom}");
+    foreach (var (kind, sprite) in new[] { ("IconFrame", appearance.IconFrame) })
+    {
+        var texture = game.GetFile<Lumina.Data.Files.TexFile>(sprite.TexturePath) ?? throw new InvalidDataException($"Achievement {kind} texture missing");
+        if (sprite.U + sprite.Width > texture.Header.Width || sprite.V + sprite.Height > texture.Header.Height)
+            throw new InvalidDataException($"Achievement {kind} texture bounds differ");
+        Console.WriteLine($"AchievementSprite={kind}; Texture={sprite.TexturePath}; Part={sprite.U},{sprite.V}/{sprite.Width}x{sprite.Height}");
+    }
+    var ink = game.GetExcelSheet<UIColor>()!.GetRow(appearance.TextColor);
+    Console.WriteLine($"AchievementInk={appearance.TextColor}; Base={ink.Dark:X8}; ThemedLight={ink.Light:X8}; PointRange={entries.Min(entry => entry.Points)}..{entries.Max(entry => entry.Points)}");
+    foreach (var node in achievementUld.Components.Single(component => component.Id == 1016).Nodes.Where(node => node.NodeId is 8 or 9 or 21))
+    {
+        if (node.Node is Lumina.Data.Parsing.Uld.NodeData.TextNode text)
+            Console.WriteLine($"AchievementRowText={node.NodeId}; Color={text.Color}; Edge={text.EdgeColor}; Font={text.FontSize}; Flags={text.TextFlags}");
+        if (node.Node is Lumina.Data.Parsing.Uld.NodeData.NineGridNode grid)
+            Console.WriteLine($"AchievementRowFrame={node.NodeId}; Parts={grid.PartListId}; Part={grid.PartId}; Borders={grid.LeftOffset},{grid.TopOffset},{grid.RightOffset},{grid.BottomOffset}");
+    }
+    var queries = args.Length > 2 ? args.Skip(2) : new[] { "빛의", "낚시", "전설", "초코보", "gambler", "ＴＨＥ" };
+    foreach (var query in queries)
+    {
+        var found = index.Search(query);
+        Console.WriteLine($"Query={query}; Matches={found.Count}");
+        foreach (var entry in found.Take(5))
+            Console.WriteLine($"  {entry.Id}: {entry.Name}; Title={entry.Title}; Reward={entry.Reward}; Category={entry.Category}");
+    }
+}
+else if (args[1] == "social-location-layouts")
 {
     var valid = 0;
     foreach (var layout in DuckbillTweak.Plugin.Social.SocialLocationLayout.All)

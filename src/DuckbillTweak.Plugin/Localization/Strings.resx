@@ -136,4 +136,33 @@ Ownership unknown</value></data>
   <data name="DutyLocationCandidates" xml:space="preserve"><value>Candidates</value></data>
   <data name="DutyLocationEstimatedCandidates" xml:space="preserve"><value>Estimated candidates</value></data>
   <data name="DutyLocationEstimate" xml:space="preserve"><value>Estimated · {0}</value></data>
+  <data name="ChatItemCount" xml:space="preserve"><value>Owned quantities beside chat item links</value></data>
+  <data name="ChatItemCountDescription" xml:space="preserve"><value>Hold the selected key to show quantities beside item links in chat. Choose any combination of bags, equipment, saddlebags and retainers. Off by default; uses Ctrl initially.</value></data>
+  <data name="ChatItemCountKey" xml:space="preserve"><value>Hold to display</value></data>
+  <data name="ChatItemCountScope" xml:space="preserve"><value>Locations to count (multiple selection)</value></data>
+  <data name="ChatItemCountAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="ChatItemCountBags" xml:space="preserve"><value>Bags, currency and crystals</value></data>
+  <data name="ChatItemCountEquipment" xml:space="preserve"><value>Equipped items and Armoury Chest</value></data>
+  <data name="ChatItemCountSaddlebag" xml:space="preserve"><value>Saddlebags and premium saddlebags (records)</value></data>
+  <data name="ChatItemCountRetainers" xml:space="preserve"><value>Current character's retainers and their equipment (records)</value></data>
+  <data name="ChatItemCountHint" xml:space="preserve"><value>Combines normal, HQ and collectable quantities. All means the four locations above; excludes market listings, shared/housing storage, glamour dresser, armoire and key items. Saddlebags and retainers require public Allagan Tools records. Show only available quantities, such as (416). Locations may be missing or records out of date, so the number may differ from the actual total. Omit unknown quantities and show (0) only when all selected live locations were read. Selecting no locations hides quantities. Refresh is deferred while selecting chat text or using its context menu.</value></data>
+  <data name="AchievementsSection" xml:space="preserve"><value>Achievements</value></data>
+  <data name="AchievementSearch" xml:space="preserve"><value>Achievement search</value></data>
+  <data name="AchievementSearchDescription" xml:space="preserve"><value>Use Search in the game's achievement window to find names, requirements, titles, rewards and categories. Select a result to view its original details.</value></data>
+  <data name="AchievementSearchPlaceholder" xml:space="preserve"><value>Name · Description · Title · Reward</value></data>
+  <data name="AchievementSearchOpen" xml:space="preserve"><value>Search</value></data>
+  <data name="AchievementSearchBack" xml:space="preserve"><value>Back</value></data>
+  <data name="AchievementSearchStart" xml:space="preserve"><value>Search names, descriptions, titles or rewards.</value></data>
+  <data name="AchievementSearchHint" xml:space="preserve"><value>Search all achievements, ignoring spaces and letter case.
+Results may reveal hidden achievement descriptions.</value></data>
+  <data name="AchievementSearchClear" xml:space="preserve"><value>Clear</value></data>
+  <data name="AchievementSearchCount" xml:space="preserve"><value>{0:N0} results · Select to view achievement details</value></data>
+  <data name="AchievementSearchEmpty" xml:space="preserve"><value>No matching achievements.</value></data>
+  <data name="AchievementSearchTitle" xml:space="preserve"><value>Title: {0}</value></data>
+  <data name="AchievementSearchReward" xml:space="preserve"><value>Reward: {0}</value></data>
+  <data name="AchievementSearchDetails" xml:space="preserve"><value>{0} · {1} achievement points</value></data>
+  <data name="AchievementComplete" xml:space="preserve"><value>Complete</value></data>
+  <data name="AchievementIncomplete" xml:space="preserve"><value>Incomplete</value></data>
+  <data name="AchievementCompletionUnknown" xml:space="preserve"><value>Completion unknown</value></data>
+  <data name="AchievementSearchPoints" xml:space="preserve"><value>{0} achievement points</value></data>
 </root>

@@ -72,6 +72,10 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private PartyFinderPreview? partyFinderPreview;
     private NativeCameraWheelZoom? cameraWheelZoom;
     private DutyLocationLookup? dutyLocationLookup;
+    private NativeAchievementSearch? achievementSearch;
+    private ChatItemCount? chatItemCount;
+    private readonly IGameInventory inventory;
+    private readonly IKeyState keys;
     private string pvpContractReason = "", exchangeContractReason = "";
     private bool exchangeContractAvailable;
 
@@ -115,18 +119,25 @@ public sealed class Plugin : IAsyncDalamudPlugin
         var dutyLocationStatus = Status(config.DutyLocationLookup, () => dutyLocationLookup is null ? new(FeatureState.InitializationFailed)
             : !dutyLocationLookup.Available ? new(FeatureState.ContractUnavailable, dutyLocationLookup.Diagnostic)
             : dutyLocationLookup.Failed ? new(FeatureState.ObservationFailed, dutyLocationLookup.Diagnostic) : new(FeatureState.Ready));
+        var itemCountStatus = Status(config.ChatItemCount, () => chatItemCount is null ? new(FeatureState.InitializationFailed)
+            : !chatItemCount.Available ? new(FeatureState.ContractUnavailable, chatItemCount.Diagnostic)
+            : chatItemCount.Failed ? new(FeatureState.ObservationFailed, chatItemCount.Diagnostic) : new(FeatureState.Ready));
+        var achievementStatus = Status(config.AchievementSearch, () => achievementSearch is null ? new(FeatureState.InitializationFailed)
+            : !achievementSearch.Available ? new(FeatureState.ContractUnavailable, achievementSearch.Diagnostic)
+            : achievementSearch.Failed ? new(FeatureState.ObservationFailed, achievementSearch.Diagnostic) : new(FeatureState.Ready));
         Volatile.Write(ref featureStatuses, new(foodStatus, positionalStatus, pvpStatus, shopStatus, lootStatus, emoteStatus, emoteHudStatus,
-            finderStatus, destinationStatus, cameraStatus, dutyLocationStatus, Environment.TickCount64));
+            finderStatus, destinationStatus, cameraStatus, dutyLocationStatus, itemCountStatus, achievementStatus, Environment.TickCount64));
     }
 
     public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commands, IDataManager data,
         IUnlockState unlocks, IGameInventory inventory, IClientState client, IPlayerState player,
         ICondition conditions, ITargetManager target, IGameGui gameGui, IFramework framework,
         IPluginLog log, IChatGui chat, IPartyList party, IAddonEventManager events, IAddonLifecycle addonLifecycle, IContextMenu contextMenu,
-        IGameInteropProvider interop, IFlyTextGui flyText, IObjectTable objects, ISigScanner scanner, IToastGui toast, ITextureProvider textures, IPartyFinderGui partyFinderGui)
+        IGameInteropProvider interop, IFlyTextGui flyText, IObjectTable objects, ISigScanner scanner, IToastGui toast, ITextureProvider textures, IPartyFinderGui partyFinderGui, IKeyState keys)
     {
         this.scanner = scanner;
         this.partyFinderGui = partyFinderGui;
+        this.inventory = inventory; this.keys = keys;
         this.toast = toast;
         this.pluginInterface = pluginInterface; this.commands = commands; this.framework = framework;
         this.client = client; this.log = log; this.gui = gameGui; this.party = party; this.events = events;
@@ -201,6 +212,11 @@ public sealed class Plugin : IAsyncDalamudPlugin
                 catch (Exception exception) { log.Error(exception, "Camera wheel adjustment initialization failed; other features remain active"); }
                 try { dutyLocationLookup = new(framework, client, playerState, conditions, gui, data, config, log); }
                 catch (Exception exception) { log.Error(exception, "Duty location lookup initialization failed; other features remain active"); }
+                try { achievementSearch = new(framework, client, playerState, conditions, gui, data, unlocks, config, log, addonLifecycle); }
+                catch (Exception exception) { log.Error(exception, "Achievement search initialization failed; other features remain active"); }
+                try { chatItemCount = new(framework, client, playerState, conditions, gui, keys, inventory, addonLifecycle,
+                    pluginInterface, interop, config, log, code.ChatRefresh); }
+                catch (Exception exception) { log.Error(exception, "Chat item count initialization failed; other features remain active"); }
                 emoteFollow = new(contextMenu, framework, objects, client, targets, conditions, data, chat, log, config, Save);
                 try
                 {
@@ -359,6 +375,14 @@ public sealed class Plugin : IAsyncDalamudPlugin
         pluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
         pluginInterface.UiBuilder.OpenMainUi -= OpenSettings;
         foreach (var command in registeredCommands) commands.RemoveHandler(command);
+        if (chatItemCount is { } itemCounts)
+        {
+            await framework.Run(itemCounts.BeginShutdown);
+            // Keep scroll restoration subscribed until the game's requested array update has run.
+            var until = Environment.TickCount64 + 1000;
+            while (itemCounts.RefreshPending && Environment.TickCount64 < until) await Task.Delay(20);
+            if (itemCounts.RefreshPending) log.Warning("Chat item display cleanup deferred by unavailable/busy chat UI; no forced scroll");
+        }
         if (partyFinderPreview is { } finder)
         {
             await framework.Run(finder.BeginShutdown);
@@ -372,7 +396,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
 #if DEBUG
             probe.Dispose(); emoteProbe.Dispose(); emoteSync.Dispose();
 #endif
-            partyFinderPreview?.Dispose(); cameraWheelZoom?.Dispose(); dutyLocationLookup?.Dispose(); positional?.Dispose(); emoteFollow?.Dispose(); nativeEmoteStatus?.Dispose(); emoteStatus?.Dispose(); foodReadyCheck?.Dispose(); food?.Dispose(); bubbleOrder?.Dispose(); bubbles?.Dispose(); lootInteraction?.Dispose(); shop?.Dispose();
+            chatItemCount?.Dispose(); partyFinderPreview?.Dispose(); cameraWheelZoom?.Dispose(); dutyLocationLookup?.Dispose(); achievementSearch?.Dispose(); positional?.Dispose(); emoteFollow?.Dispose(); nativeEmoteStatus?.Dispose(); emoteStatus?.Dispose(); foodReadyCheck?.Dispose(); food?.Dispose(); bubbleOrder?.Dispose(); bubbles?.Dispose(); lootInteraction?.Dispose(); shop?.Dispose();
             foreach (var exchange in exchanges) exchange.Dispose();
             merchants.Dispose(); loot.Dispose();
         });

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
+using DuckbillTweak.Plugin.Chat;
 using T = DuckbillTweak.Plugin.UI.TextKey;
 
 namespace DuckbillTweak.Plugin.UI;
@@ -15,7 +16,7 @@ internal sealed class SettingsWindow : Window
     private readonly Action<uint, Vector2>? drawGameIcon;
     private readonly bool pvpAvailable, exchangeAvailable, positionalAvailable, foodAvailable;
     private readonly Func<FeatureStatuses?>? runtimeStatus;
-    private bool showFood, showColors, showSocial, showCamera;
+    private bool showFood, showColors, showSocial, showCamera, showItemCount;
     private Vector3 colorDraft;
     public bool SaveFailed { get; set; }
 
@@ -52,6 +53,9 @@ internal sealed class SettingsWindow : Window
             UiWidgets.Section(T.AppearanceStyle);
             Appearance();
             UiWidgets.Secondary(T.SettingsSummary);
+            UiWidgets.MajorSection(T.AchievementsSection);
+            Feature(T.AchievementSearch, T.AchievementSearchDescription, config.AchievementSearch, v => change(c => c.AchievementSearch = v));
+            DrawStatus(Current(runtime?.AchievementSearch));
             UiWidgets.MajorSection(T.CameraSection);
             Feature(T.CameraWheelZoom, T.CameraWheelZoomDescription, config.CameraWheelZoom, v => change(c => c.CameraWheelZoom = v), () => showCamera = !showCamera);
             DrawStatus(Current(runtime?.CameraWheelZoom));
@@ -75,6 +79,9 @@ internal sealed class SettingsWindow : Window
             Feature(T.Loot, T.LootDescription, config.LootRolls, v => change(c => c.LootRolls = v));
             DrawStatus(Current(runtime?.Loot));
             UiWidgets.MajorSection(T.Social);
+            Feature(T.ChatItemCount, T.ChatItemCountDescription, config.ChatItemCount, v => change(c => c.ChatItemCount = v), () => showItemCount = !showItemCount);
+            DrawStatus(Current(runtime?.ChatItemCount));
+            if (showItemCount) DetailGroup("ChatItemCountDetails", MeasureItemCountDetails, ItemCountSettings);
             Feature(T.DutyLocationLookup, T.DutyLocationDescription, config.DutyLocationLookup, v => change(c => c.DutyLocationLookup = v));
             DrawStatus(Current(runtime?.DutyLocation));
             Feature(T.PartyFinderDestination, T.PartyFinderDestinationDescription, config.PartyFinderDestination, v => change(c => c.PartyFinderDestination = v));
@@ -173,6 +180,48 @@ internal sealed class SettingsWindow : Window
             UiText.Get(T.AppearanceBrightness), UiText.Get(T.AppearanceDepth), UiText.Get(T.AppearanceTransparency), UiText.Get(T.AppearanceHint),
             UiText.Get(T.AppearanceReset), UiText.Get(T.AppearanceDetails)) is { } adjustment)
             change(c => { c.ThemeBrightness = adjustment.Brightness; c.ThemeDepth = adjustment.Depth; c.ThemeTransparency = adjustment.Transparency; });
+    }
+
+    private void ItemCountSettings()
+    {
+        UiWidgets.Secondary(T.ChatItemCountKey);
+        var key = Math.Clamp((int)config.ChatItemCountKey, 0, 2);
+        ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.GetFontSize() * 20));
+        if (GameThemeChrome.Combo("###ItemCountKey", ref key, new[] { "Ctrl", "Alt", "Shift" }, 3))
+            change(c => c.ChatItemCountKey = (ChatItemCountKey)key);
+        UiWidgets.Secondary(T.ChatItemCountScope);
+        var scope = config.ChatItemCountScope & ChatItemCountScope.All;
+        var all = scope == ChatItemCountScope.All;
+        if (ItemCountCheckbox(T.ChatItemCountAll, ref all))
+            change(c => c.ChatItemCountScope = all ? ChatItemCountScope.All : ChatItemCountScope.None);
+        Scope(T.ChatItemCountBags, ChatItemCountScope.Bags);
+        Scope(T.ChatItemCountEquipment, ChatItemCountScope.Equipment);
+        Scope(T.ChatItemCountSaddlebag, ChatItemCountScope.Saddlebag);
+        Scope(T.ChatItemCountRetainers, ChatItemCountScope.Retainers);
+        UiWidgets.Secondary(T.ChatItemCountHint);
+
+        void Scope(T text, ChatItemCountScope flag)
+        {
+            var selected = scope.HasFlag(flag);
+            if (ItemCountCheckbox(text, ref selected))
+                change(c => c.ChatItemCountScope = selected ? c.ChatItemCountScope | flag : c.ChatItemCountScope & ~flag);
+        }
+    }
+    private static bool ItemCountCheckbox(T text, ref bool selected)
+    {
+        var changed = ImGui.Checkbox("###" + text, ref selected);
+        ImGui.SameLine(); ImGui.BeginGroup(); ImGui.TextWrapped(UiText.Get(text)); ImGui.EndGroup();
+        if (ImGui.IsItemClicked()) { selected = !selected; changed = true; }
+        return changed;
+    }
+    private static float MeasureItemCountDetails(float width)
+    {
+        T[] choices = [T.ChatItemCountAll, T.ChatItemCountBags, T.ChatItemCountEquipment,
+            T.ChatItemCountSaddlebag, T.ChatItemCountRetainers];
+        var labelWidth = Math.Max(1, width - ImGui.GetFrameHeight() - ImGui.GetStyle().ItemInnerSpacing.X);
+        return WrappedHeight(T.ChatItemCountKey, width) + WrappedHeight(T.ChatItemCountScope, width) +
+            ImGui.GetFrameHeight() + choices.Sum(text => Math.Max(ImGui.GetFrameHeight(), WrappedHeight(text, labelWidth))) +
+            WrappedHeight(T.ChatItemCountHint, width) + ImGui.GetStyle().ItemSpacing.Y * 9;
     }
 
     private void CameraSettings()

@@ -19,6 +19,10 @@ public sealed class Configuration : IPluginConfiguration
     public bool CameraWheelZoom { get; set; }
     public int CameraWheelZoomPercent { get; set; } = 25;
     public bool DutyLocationLookup { get; set; }
+    public bool AchievementSearch { get; set; }
+    public bool ChatItemCount { get; set; }
+    public Chat.ChatItemCountKey ChatItemCountKey { get; set; } = Chat.ChatItemCountKey.Ctrl;
+    public Chat.ChatItemCountScope ChatItemCountScope { get; set; } = Chat.ChatItemCountScope.All;
     public int PartyFinderPreviewVersion { get; set; }
     /// <summary>Master switch for the combo/positional FlyText (settings "측후·콤보 표시").</summary>
     public bool PositionalFlyText { get; set; }

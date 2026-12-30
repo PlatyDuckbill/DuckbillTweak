@@ -1,5 +1,33 @@
 # 구조와 참고 자료
 
+## 2026-12-30 업적 통합 검색
+
+Core `AchievementSearchIndex`는 복사된 텍스트의 Unicode FormKC·공백 제거·대문자 정규화와 다중 검색어 AND 매칭만 수행한다. 완전한 이름→이름 부분 일치→칭호→기타 일치 순으로 정렬하며 같은 우선순위는 원본 ID 순이다. Plugin `AchievementCatalog`는 KR Achievement→Title(남녀 모두)/Item/AchievementCategory를 관리 값으로 복사한다. 분류가 없는 비어 있는 원본 행은 제외하고 이름이 있는 원본4,005행을 포함한다. 플레이어 달성 상태는 정적 카탈로그와 분리해 Plugin에서만 관리하며 보유 여부는 수집하지 않는다.
+
+`NativeAchievementSearch`는 Framework·Addon lifecycle에서만 게임 시트/Agent/노드를 읽고, 기본 꺼짐 설정을 켠 뒤 실제 업적 창이 보일 때 색인을 한 번 만든다. 검색 입력은150ms 후, Enter는 다음 갱신에 반영한다. Draw 경로는 추가하지 않았다. 창 상단의 검색 버튼으로 KamiToolKit SearchInputNode·ListNode를 소유한 패널을 같은 창에 붙이며 결과는98px 카드/8px 간격의 가상화한4행만 만든다. 검색 결과에 아이콘 틀·이름·달성 여부·여러 줄 조건·숫자 점수·칭호/보상·분류를 좌우 열로 정렬한다. 확인된 미달성만 배경/아이콘을 옅게 어둡히고 Unknown에는 음영을 넣지 않는다. 긴 원문은 행 선택으로 원래 상세에서 확인하고 중복 호버 툴팁은 사용하지 않는다. 원래 목록이나 업적 상태를 재정렬/수정하지 않는다. [네이티브 계약](NATIVE-UI.md#업적-통합-검색-2026-12-30-개발본).
+
+장식 제거/가독성 후속: 사용자 화면의 여러 점수 문장은 atlas 이미지에 FitTexture/AutoFit을 켜 part 대신 전체 텍스처가 표시된 오류다. 점수 문장/전용 숫자 폰트는 제거하고 보통 글꼴의 ‘업적 점수 N’으로 단순화했다. 남기는 아이콘 틀은 AutoFit 없이 ULD의 wrap/flip/part 영역을 그대로 사용한다. ULD 글자54의 원본 색도8E6A0CFF인 금색이어서 기본값을 본문색처럼 쓰지 않는다. 양피지용 진한/본문/보조 갈색 팔레트를 사용하고 달성 상태만 제한적으로 구별한다. 자산은 HUD 테마 치환 없이 로드한다. 일반 SelectableNode의 회색 호버/선택 배경 대신 약한 프레임 강조를 쓰고 큰 중복 툴팁과 입력 길이 숫자는 숨긴다. 달성 판정·검색·원본 ID 이동은 유지한다. 아래 점수 문장 도입 기록은 이 후속으로 대체됐다.
+
+달성/점수 후속: IUnlockState.IsAchievementListLoaded를 먼저 확인하고 수신된 경우에만 IsAchievementComplete로 현재 결과의 원본 행을 읽는다. 공개 메서드는 미로딩 때false를 반환할 수 있어 읽기 실패/미수신/전환은 bool?의null로 보존하고 ‘확인 불가’로 표시한다. 검색 중500ms마다 Framework에서 스냅샷을 새로 만들며 검색어가 바뀌면 즉시 갱신한다. 상태 갱신은 스크롤을 유지하고 검색어 변경만 맨 위로 돌린다. 닫기/해제/전환/종료에 달성 사전을 비우며 별도 서버 요청/파일 저장은 없다. 점수 값은 원본 시트, 문장 이미지는1014/이미지3, 글꼴은1014/텍스트2, 아이콘 틀은1016/이미지6에서 읽는다. 기존 고정 KR 서비스 선언/IL과 로컬 ULD가 근거이며 새 외부 코드/에셋/시그니처/오프셋은 없다.
+
+입력 무반응/외형 후속: 초기 하단 입력의 클릭·키 입력 실패는 사용자 화면/보고로 확인됐으며 단일 원인은 확정하지 않았다. KTK 원본을 변경하지 않고 실제 CollisionNode의 MouseDown에서 자기 입력 노드 포커스를 예약하고 설치 ClientStructs의 SetMaxByte/SetMaxChar/SetMaxLine으로 입력 버퍼 한도를 설정한다. 콜백 외에도 Framework에서 실제 편집 문자열을 읽어 결과 갱신이 콜백 하나에만 의존하지 않게 했다. 버튼은 자기 CollisionNode MouseUp과 네이티브 ButtonClick 양쪽을 받되 콜백은 멱등적인 관리 요청만 예약한다. 결과 행도 왼쪽 MouseUp으로 원본 ID만 예약한다. 긴 입력 호버 안내는 제거했다. Appearance는 KR ULD의 원본 행1016/글자8/테두리21→part→asset을 읽어 UIColor54와 Achievement3.tex의 카드 테두리를 사용한다. 새 시그니처/오프셋/외부 에셋은 없다.
+
+근거는 `build/dalamud-reference.json`의 고정 KR revision `a96111f929280b45c84eb7fdf689830177627779`, 설치 ClientStructs의 AgentAchievement/OpenById 메타데이터, 로컬 KR Achievement ULD/시트다. 기존 고정 KamiToolKit의 입력·리스트 API를 사용했고 원본을 변경하지 않았다. 외부 구현을 새로 참고/복사하거나 새 패키지/SDK/API/시그니처/오프셋을 도입하지 않았다. GameDataProbe `achievement-search-data [검색어...]`는 같은 카탈로그/색인/ULD 계약을 사용하되 원본 행과 텍스트·보상·칭호 표기를 직접 대조한다. 게임 자료는 저장소에 복사하지 않는다.
+
+## 2026-12-30 채팅 아이템 링크 보유 수량
+
+스크롤 위치 유지 후속: 수량을 켜고 끌 때 설정하는 `ChatTabIsPendingReload`는 게임의 탭 재구축을 요청하며, 위쪽 로그를 읽는 중에도 네이티브 뷰가 최하단으로 초기화될 수 있다. `NativeChatDisplay`는 재구축 요청 전에 패널 주소/ID·텍스트·스크롤바·뷰 크기와 First/LastLineVisible·현재/대기 스크롤 위치를 관리 값으로 보관한다. 공개 `IAddonLifecycle.PostRequestedUpdate`에서 원래 패널/소유 관계/뷰 크기가 일치하고 재읽기 플래그가 소비된 경우에만 읽던 줄과 비최하단 상태를 복원한다. 설치 ClientStructs의 `AtkComponentScrollBar.SetScrollPosition`으로 현재 위치/내용 오프셋을 갱신하고 명명된 대기 위치도 복원한다. 최하단 뷰는 건드리지 않으며 텍스트 선택·우클릭·스크롤바 드래그는 갱신을 미룬다. 같은 탭의 복원이 대기 중이면 다음 재구축을 겹치지 않는다. PreFinalize는 이전 패널 표본을 비운다. 종료는 먼저 비활성화/원문 갱신을 요청하고 최대1초 동안 배열 갱신/복원을 기다린 뒤 모든 리스너와 훅을 해제한다. 바쁜 UI의 미처리 갱신을 종료 직전에 강제로 새로 예약하지 않는다. 디버그 복원 로그에는 탭/줄/위치만 남긴다.
+
+`ChatItemCount`는 기본 꺼짐의 독립 트윅이다. 공개 `IKeyState`의 Ctrl/Alt/Shift 눌림과 게임 포커스를 Framework에서 확인한다. 키를 누르는 동안 선택 범위의 `IGameInventory` span을 500ms마다 관리 사전으로 복사하며 소지품과 장비를 나눠 합산한다. 빈/잘못된 컨테이너는 부분 합계에서도 제외하고 완전성을 낮춘다. 링크의 기본 아이템 ID로 일반·HQ·수집품을 합산하며 중요 아이템은 다른 인벤토리이므로 표시하지 않는다.
+
+보관 수량은 기존 `StoredInventoryBridge`의 공개 Allagan Tools IPC 검증 경로에서 복사한다. 기존 상점 재화/소유 판정은 유지하고 `(기본 아이템 ID, 초코보 가방 또는 집사)` 수량 사전을 별도로 발행한다. 현재 캐릭터의 보관 가방과 소속 집사의 소지품·착용 장비·재화만 포함하며 현재 소지품/장비의 캐시·장터 출품·공유/외형 보관함은 넣지 않는다. 2초 읽기 제한을 유지하고 키 해제만으로 제한을 초기화하지 않는다. 기능 해제·캐릭터/지역 전환·종료 때 보관 기록까지 비운다. IPC는 기록의 완전성/갱신 시각을 반환하지 않으므로 기록을 선택하면 전체 수량은 항상 Unknown이다. 최신 사용자 요청으로 물음표도 제거해 읽힌 수량을 `(416)`처럼 숫자만 표시한다. 일부 읽기/보관 기록이 실제 전체 수량과 다를 수 있음을 세부 설정에서 안내한다. 미확인이고 알려진 양도 없으면 Label은 null을 반환해 링크 장식을 생략하며, 완전한 읽기만 `(0)`을 표시할 수 있다. 미확인을 0 또는 보장된 하한으로 바꾸지 않는다.
+
+`NativeChatDisplay`는 기존 모집 목적지의 `NativeCode.ResolveChatLogRefresh` 계약과 같은 실행 지점을 사용한다. 설치 ClientStructs의 포맷 함수·탭 필드·stride를 계약과 대조하고 통과할 때만 독립 Dalamud 훅을 만든다. 임시 Utf8String을 원본 함수에 한 번 전달하고 호출 뒤 해제한다. 원문 기록·시각·작성자·링크 payload는 보존하며 수신/발신 채팅 이벤트를 추가하지 않는다. 모집 목적지 훅과의 화면상 병행은 실기 대기다.
+
+아이템이 없는 줄은 읽기 전용 매크로 뷰로 건너뛴다. 아이템 줄도 원본 SeString의 재인코딩이 정확히 같을 때만 링크 종료 뒤 회색 수량을 추가하고 앞의 글자색을 복원한다. 열려 있거나 겹친 링크·큰/해석 불가 문자열은 원문을 유지한다. 키/수량/선택 범위/언어 변경 때 네 탭을 재읽도록 요청하되 텍스트 선택/우클릭 메뉴가 열린 탭은 입력 종료까지 미룬다. 키 해제·창 포커스 상실·UI 숨김·기능 해제는 표시만 해제하며 로그는 남기지 않는다. Draw는 설정과 관리 상태만 읽는다.
+
+API 근거: 고정 KR15.0.3.7의 `Dalamud.xml`/DLL과 설치15.0.4.1의 키/아이템 공개 메서드 시그니처를 대조했다. [IKeyState](https://dalamud.dev/api/Dalamud.Plugin.Services/Interfaces/IKeyState/)·[ItemPayload](https://dalamud.dev/api/Dalamud.Game.Text.SeStringHandling.Payloads/Classes/ItemPayload/) 문서는 API 의미 확인에만 참고했고 외부 구현을 복사하지 않았다. Allagan Tools 반환 형식/컨테이너 번호는 이 문서의 기존 InventoryTools70a9f410d9a8ab97bef6bcf795415ea2d7c75097·CriticalCommonLib34d364ea938e585b4f7eeab5b36e4261fdd817d0(GPL-3.0) IPC 자료 근거를 그대로 사용한다. 새 외부 코드·종속성·시그니처/고정 오프셋·SDK/API 변경은 없다.
+
 ## 2026-12-14 줌 세분화와 임무 지역 확인
 
 미니게임 후보 간소화: DutyLocationCatalog가 초기화 시 수신 지역용 카탈로그를 만든다. 동일 지역의 여러 미니게임 단계/규칙은 검증한 콘텐츠 분류에 한해 공통 시트 이름으로 묶고, 초코보 경주는 유일한 코스 이름을 남긴다. 북부편과 다른 종류의 복수 후보는 유지한다. GameDataProbe는 같은 카탈로그를 사용해 원본7복수지역 중6축약·1유지를 감사한다. Draw에서 시트 조회/축약이나 파일 읽기를 하지 않는다. [검증](VERIFICATION.md#2026-12-14-미니게임-임무-후보-간소화).
