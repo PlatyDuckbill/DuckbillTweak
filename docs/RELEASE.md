@@ -1,5 +1,29 @@
 # 배포 확인
 
+## 0.7.0.0 · 업적 통합 검색과 채팅 아이템 보유 수량
+
+사용자 명시 배포 요청으로 게임 업적 창의 통합 검색과 채팅 아이템 링크 옆 보유 수량 표시를 공개했다. 둘 다 기본 꺼짐이다. 개발본의 대표 화면 확인과 고정 Release ZIP 자체의 설치/실기는 구분하며 InGameVerified=false를 유지한다.
+
+| 항목 | 값 |
+|---|---|
+| 소스·태그 | `fb65a32e56c8c81993ed9f523f2196da601c00f7` · v0.7.0.0 |
+| 고정 후보 | `artifacts/release/0.7.0.0/achievement-itemcount-20261230` · SourceDirty=false |
+| ZIP | `DuckbillTweak-0.7.0.0.zip` · 653,032바이트/16파일 |
+| ZIP SHA256 | `a4653d4ad2e4309bf188b4f2377e6bf85784e6f4f4d3a330df195d3e6318389e` |
+| [공개 Release](https://github.com/PlatyDuckbill/DuckbillTweak/releases/tag/v0.7.0.0) | ID503858425 · draft=false/prerelease=false |
+| 공개 시각 | 2026-12-30T11:54:08Z / 2026-12-30 20:54:08 KST |
+| 설치 원본 | `29a228ef2d2d360e03cf646c1313844c344e69fc` · repo/release.json |
+| [공용 동기화](https://github.com/PlatyDuckbill/DuckbillRepo/actions/runs/52744596991) | success · 2026-12-30T11:54:57Z 완료 |
+| 공용 갱신 커밋 | `3b500ff7b3b9871113342879f365c2addcae1436` |
+| 고정 확인 DLL | `.cache/release-validation/0.7.0.0/achievement-itemcount-20261230/DuckbillTweak.dll` |
+
+- 정규 Debug/Release 경고0/오류0·실제 DLL 한영157키/한국어 위성·공유 참조·내장 자료 원본 검사와 고정 후보의 ZIP16파일/추출 해시·한영 안내 일치를 통과했다. 업적4,005/4,005·KR 네이티브 계약 일치를 확인했으며 자동 테스트는 추가/실행하지 않았다.
+- 초안 자산2건의 digest/크기와 본문을 대조한 뒤 공개했다. 인증 없는 ZIP·체크섬·태그 아이콘3건 HTTP200/해시 일치 후에만 설치 원본을 갱신했다.
+- 공용 고정 커밋과 실제 main 설치 URL에서 Tweak0.7.0.0·Fisher0.10.9.0·Calendar0.6.0.2 각22필드와 Dock0.1.0.2의21필드가 각 원본과 일치했다(검증 2026-12-30T11:55:07Z). 다른 플러그인 저장소 파일은 수정하지 않았다.
+- 최신 업적 카드 간격/음영·상세 이동/스크롤, 채팅 수량의 스크롤 유지·키 해제·집사/초코보 기록·분리 탭·모집 목적지 병행과 고정 ZIP의 설치/실기는 미확인이다. [후보 검증](VERIFICATION.md#2026-12-30--0700-배포-후보-점검).
+
+게시 영수증·익명 다운로드·공용 대조 자료는 `.cache/publication-0.7.0.0/`에 보존한다. 후보의 Published=false는 생성 시점의 불변 기록이다.
+
 ## 0.6.0.0 · 휠 줌 세분화와 임무 지역 확인
 
 사용자 명시 배포 요청으로 휠 한 칸의 줌 이동량 조절과 구성원 목록의 임무 지역 호버를 공개했다. 둘 다 기본 꺼짐이며 임무 지역은 실험적 표시를 유지한다. 개발판 자유부대 표시의 사용자 확인·링크셸/휠 경로 관측과 고정 Release ZIP 자체의 설치/실기는 구분하며 InGameVerified=false를 유지한다.
