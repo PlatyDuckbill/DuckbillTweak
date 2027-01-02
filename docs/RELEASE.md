@@ -1,5 +1,29 @@
 # 배포 확인
 
+## 0.8.0.0 · 크리스탈샵용 보유 정보 내보내기와 확장 0.3.1
+
+사용자 명시 배포 요청으로 게임 플러그인 0.8.0.0과 Chrome 확장 0.3.1을 같은 소스에서 함께 공개했다. 내보내기는 기본 꺼짐이다. 현재 버전의 인게임 저장과 고정 Release ZIP의 설치·실행은 미확인이며 InGameVerified=false를 유지한다.
+
+| 항목 | 값 |
+|---|---|
+| 소스·태그 | `b5984ea7095c8949a42ace33f7d2fdc286b5771a` · v0.8.0.0 / crystal-shop-v0.3.1 |
+| 고정 후보 | `artifacts/release/0.8.0.0/ownership-export-20270102` · SourceDirty=false |
+| 플러그인 ZIP | `DuckbillTweak-0.8.0.0.zip` · 665,698바이트 |
+| 플러그인 SHA256 | `0636e36381907aea95c7ece5c383da8e910bfff5ca20bc50c5748a70f08bcd69` |
+| [플러그인 Release](https://github.com/PlatyDuckbill/DuckbillTweak/releases/tag/v0.8.0.0) | ID 507383457 · 2027-01-02T08:08:43Z / 17:08:43 KST · 최신 릴리스 |
+| 확장 ZIP | `Duckbill-Crystal-Shop-0.3.1.zip` · 1,327,032바이트/27파일 |
+| 확장 SHA256 | `8fcd9adff78e70268ef94940053c2aedd3634b9007644bf3a647bc218ee03221` |
+| [확장 Release](https://github.com/PlatyDuckbill/DuckbillTweak/releases/tag/crystal-shop-v0.3.1) | ID 507383335 · 2027-01-02T08:08:30Z / 17:08:30 KST |
+| 설치 원본 | `fe8a2526571083e1f23c0a45b026cf7d349716f1` · repo/release.json |
+| [공용 동기화](https://github.com/PlatyDuckbill/DuckbillRepo/actions/runs/53270298070) | success · 2027-01-02T08:09:19Z 완료 |
+| 공용 갱신 커밋 | `03d9150848cf0226362144e985e1472fb09fcf2d` |
+
+- 초안의 본문·소스·자산 해시를 대조한 뒤 공개했다. 인증 없는 플러그인 ZIP·체크섬·태그 아이콘과 확장 ZIP 모두 HTTP 200/해시 일치다.
+- 공용 고정 커밋과 실제 main 설치 URL에서 Tweak 0.8.0.0·Fisher 0.10.9.0·Calendar 0.6.0.2·Ledger 0.6.2.0·Dock 0.1.0.2가 각 원본의 모든 필드와 일치했다. 다른 플러그인 저장소 파일은 수정하지 않았다.
+- 확장은 크롬 웹 스토어에 등록하지 않았다. [후보 점검](VERIFICATION.md#2027-01-02--0800-배포-후보-점검) · [확장 검사](VERIFICATION.md#2027-01-02--크리스탈샵-031-묶음-상품).
+
+게시 영수증·익명 다운로드·공용 대조 자료는 `.cache/publication-0.8.0.0/`에 보존한다.
+
 ## 0.7.0.0 · 업적 통합 검색과 채팅 아이템 보유 수량
 
 사용자 명시 배포 요청으로 게임 업적 창의 통합 검색과 채팅 아이템 링크 옆 보유 수량 표시를 공개했다. 둘 다 기본 꺼짐이다. 개발본의 대표 화면 확인과 고정 Release ZIP 자체의 설치/실기는 구분하며 InGameVerified=false를 유지한다.
