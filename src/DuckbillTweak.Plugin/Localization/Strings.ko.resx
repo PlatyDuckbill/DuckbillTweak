@@ -165,4 +165,21 @@
   <data name="AchievementIncomplete" xml:space="preserve"><value>미달성</value></data>
   <data name="AchievementCompletionUnknown" xml:space="preserve"><value>달성 여부 확인 불가</value></data>
   <data name="AchievementSearchPoints" xml:space="preserve"><value>업적 점수 {0}</value></data>
+  <data name="OwnershipExport" xml:space="preserve"><value>보유 정보 내보내기</value></data>
+  <data name="OwnershipExportDescription" xml:space="preserve"><value>현재 캐릭터에서 확인한 아이템과 등록 수집품을 크리스탈샵 확장용 JSON으로 저장합니다.</value></data>
+  <data name="OwnershipExportSave" xml:space="preserve"><value>보유 정보 JSON 저장</value></data>
+  <data name="OwnershipExportWorking" xml:space="preserve"><value>보유·등록 정보를 확인하는 중입니다.</value></data>
+  <data name="OwnershipExportUnavailable" xml:space="preserve"><value>캐릭터에 접속한 뒤 다시 시도하세요.</value></data>
+  <data name="OwnershipExportCancelled" xml:space="preserve"><value>캐릭터 또는 지역이 바뀌어 저장을 중단했습니다.</value></data>
+  <data name="OwnershipExportFailed" xml:space="preserve"><value>저장에 실패했습니다. 저장 위치나 게임 상태를 확인하고 다시 시도하세요.</value></data>
+  <data name="OwnershipExportSaved" xml:space="preserve"><value>{0:N0}개 저장 완료 · {1}</value></data>
+  <data name="OwnershipExportRecords" xml:space="preserve"><value>초코보 가방과 집사는 Allagan Tools 저장 기록을 사용합니다. 실제 보유 상태와 다를 수 있습니다.</value></data>
+  <data name="CrystalShop" xml:space="preserve"><value>크리스탈샵</value></data>
+  <data name="OwnershipExportScope" xml:space="preserve"><value>내보낼 항목</value></data>
+  <data name="OwnershipExportRegistrations" xml:space="preserve"><value>등록한 수집품 (감정표현·탈것 등)</value></data>
+  <data name="OwnershipExportInventory" xml:space="preserve"><value>소지품·장착 장비·장비함·재화</value></data>
+  <data name="OwnershipExportAppearance" xml:space="preserve"><value>환상투영함·추억의 보관함</value></data>
+  <data name="OwnershipExportSelect" xml:space="preserve"><value>내보낼 항목을 하나 이상 선택하세요.</value></data>
+  <data name="OwnershipExportEmpty" xml:space="preserve"><value>확인된 항목이 없어 파일을 저장하지 않았습니다.</value></data>
+  <data name="OwnershipExportIncomplete" xml:space="preserve"><value>일부 또는 전체를 확인하지 못한 범위 · {0}</value></data>
 </root>

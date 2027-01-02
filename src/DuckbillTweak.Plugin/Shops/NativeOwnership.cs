@@ -23,13 +23,13 @@ internal sealed unsafe class NativeOwnership(IDataManager data, IUnlockState unl
     public string DresserSource { get; private set; } = "미확인";
     public string CabinetSource { get; private set; } = "미확인";
 
-    public void Refresh(ulong contentId)
+    public void Refresh(ulong contentId, bool includeFadedResults = true)
     {
         Clear();
         if (!Enabled) return;
         cabinetRows ??= data.GetExcelSheet<Lumina.Excel.Sheets.Cabinet>().Where(c => c.Item.RowId != 0)
             .GroupBy(c => c.Item.RowId).ToDictionary(g => g.Key, g => g.First().RowId);
-        fadedResults ??= BuildFadedResults();
+        if (includeFadedResults) fadedResults ??= BuildFadedResults();
         var finder = ItemFinderModule.Instance();
         var ownCache = finder is not null && contentId != 0 && finder->CharacterContentId == contentId;
         var mirage = MirageManager.Instance();
@@ -112,6 +112,7 @@ internal sealed unsafe class NativeOwnership(IDataManager data, IUnlockState unl
     }
 
     public bool Contains(uint id) => stored.Contains(id);
+    public IEnumerable<uint> StoredItems => stored;
     public bool StorageKnown(Item item) => (item.EquipSlotCategory.RowId == 0 || DresserLoaded) &&
         (cabinetRows is not null && !cabinetRows.ContainsKey(item.RowId) || CabinetLoaded);
 

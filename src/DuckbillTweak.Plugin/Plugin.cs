@@ -45,6 +45,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private readonly ITargetManager targets;
     private readonly Configuration config;
     private readonly MerchantService merchants;
+    private readonly OwnershipExporter ownershipExporter;
     private readonly LootService loot;
     private readonly List<string> registeredCommands = [];
     private readonly ISigScanner scanner;
@@ -83,6 +84,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private void UpdateFeatureStatuses(IFramework _)
     {
         if (disposed) return;
+        ownershipExporter.Update(config.OwnershipExport);
         FeatureStatus Status(bool enabled, Func<FeatureStatus> current) => !enabled ? new(FeatureState.Off)
             : !client.IsLoggedIn ? new(FeatureState.LoginRequired)
             : conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51]
@@ -165,6 +167,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         if (migrateChatPreview) { config.PartyFinderPreview = false; config.PartyFinderPreviewVersion = 1; }
         if (MigratePositionalDisplay(config) || migrateChatPreview) pluginInterface.SavePluginConfig(config);
         merchants = new(data, unlocks, inventory, client, player, conditions, target, gameGui, framework, log, config, pluginInterface);
+        ownershipExporter = new(data, unlocks, inventory, client, player, conditions, pluginInterface, log);
         try { loot = new(chat, data, client, player, party, framework, config, log); }
         catch { merchants.Dispose(); throw; }
     }
@@ -242,7 +245,11 @@ public sealed class Plugin : IAsyncDalamudPlugin
             changelog = new ChangelogWindow(config, ChangeSettings);
             settings = new SettingsWindow(config, ChangeSettings, () => changelog.Open(), () => changelog.IsUnread,
                 bubbles?.Available == true, code.Exchange.Available, positional?.Available == true, food is not null, DrawGameIcon,
-                () => Volatile.Read(ref featureStatuses));
+                () => Volatile.Read(ref featureStatuses), () => ownershipExporter.Current,
+                (path, scope, session) => _ = framework.Run(() =>
+                {
+                    if (!disposed && config.OwnershipExport) ownershipExporter.Start(path, scope, session);
+                }));
             await framework.Run(() => { UpdateFeatureStatuses(framework); framework.Update += UpdateFeatureStatuses; });
             windows.AddWindow(settings);
             windows.AddWindow(changelog);
@@ -393,6 +400,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         }
         await framework.Run(() =>
         {
+            ownershipExporter.Reset();
 #if DEBUG
             probe.Dispose(); emoteProbe.Dispose(); emoteSync.Dispose();
 #endif

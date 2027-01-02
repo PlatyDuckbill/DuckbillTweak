@@ -13,6 +13,8 @@ public sealed class Configuration : IPluginConfiguration
     public string UiLanguage { get; set; } = "ko";
     public bool PvpBubbles { get; set; }
     public bool MerchantTools { get; set; }
+    public bool OwnershipExport { get; set; }
+    public Shops.ExportScope OwnershipExportScope { get; set; } = Shops.ExportScope.Default;
     public bool LootRolls { get; set; }
     public bool PartyFinderPreview { get; set; }
     public bool PartyFinderDestination { get; set; }

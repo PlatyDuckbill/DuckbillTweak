@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="167 136 314 314" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="coat" x1="0" y1="0" x2="1" y2=".9">
+<stop stop-color="#d1b49b"/><stop offset=".6" stop-color="#c0a189"/><stop offset="1" stop-color="#b89378"/>
+</linearGradient>
+<linearGradient id="cream" x1="0" y1=".5" x2="1" y2=".7">
+<stop stop-color="#f9eee7"/><stop offset="1" stop-color="#ead6c9"/>
+</linearGradient>
+<linearGradient id="bill" x1="0" y1="0" x2=".8" y2="1">
+<stop stop-color="#806c65"/><stop offset="1" stop-color="#705d58"/>
+</linearGradient>
+<linearGradient id="darkFur" x1="0" y1=".5" x2="1" y2=".7">
+<stop stop-color="#766159"/><stop offset="1" stop-color="#66534c"/>
+</linearGradient>
+<path id="fur" d="M259 225C264 189 291 162 330 159C377 155 412 188 412 231Q412 250 403 272C423 294 435 332 423 361C413 391 387 404 346 404C288 405 252 383 252 342Q251 315 263 292Q243 258 259 225Z"/>
+<clipPath id="silhouette"><use href="#fur"/></clipPath>
+</defs>
+<!-- Crystal and the far forearm sit behind the body. -->
+<g transform="translate(214 312) rotate(-8) scale(1.06) translate(-64 -66)">
+<defs>
+<linearGradient id="ice" x1="0" y1="0" x2="0.15" y2="1">
+<stop stop-color="#ecffff"/><stop offset=".38" stop-color="#72f4ff"/>
+<stop offset=".72" stop-color="#16adff"/><stop offset="1" stop-color="#2646b8"/>
+</linearGradient>
+<linearGradient id="blue" x1="0" y1="0" x2=".25" y2="1">
+<stop stop-color="#2e68c9"/><stop offset=".45" stop-color="#0a9bf8"/>
+<stop offset="1" stop-color="#273aa3"/>
+</linearGradient>
+<linearGradient id="core" x1=".5" y1="0" x2=".5" y2="1">
+<stop stop-color="#39dafb"/><stop offset=".46" stop-color="#efffff"/>
+<stop offset=".63" stop-color="#fff"/><stop offset="1" stop-color="#11c6ff"/>
+</linearGradient>
+<clipPath id="crystal"><path d="M64 4 99 52 94 85 64 124 31 83 29 56Z"/></clipPath>
+</defs>
+<g clip-path="url(#crystal)">
+<path fill="url(#ice)" d="M16 0h96v128H16z"/>
+<path fill="#2193e4" d="M16 65L64 3 45 57Z"/>
+<path fill="url(#blue)" d="M64 2L112 50 107 88 64 128 79 63Z"/>
+<path fill="#77f5ff" d="M65 5L108 48 80 59Z"/>
+<path fill="#1849ac" d="M19 77L52 86 65 130Z"/>
+<path fill="#42d4ff" d="M65 128L80 63 103 83Z"/>
+<path fill="#0d67ca" d="M44 56L62 116 21 82Z"/>
+<path fill="#4eeaff" d="M25 59L45 54 53 87 26 82Z"/>
+<path fill="url(#core)" d="M64 15L83 66 64 115 43 62Z"/>
+<path fill="white" d="M64 13L53 58 34 56 51 48Z"/>
+<path fill="#89f6ff" d="M64 6L79 34 72 41Z"/>
+<path fill="#0a73ca" d="M73 38L98 52 83 63Z"/>
+<path fill="#00bbfc" d="M31 52L43 41 45 60Z"/>
+<path fill="#b0feff" d="M32 81L47 73 51 87Z"/>
+<path fill="#075abe" d="M99 51L78 74 92 86Z"/>
+<path fill="#38c8fa" d="M79 74L80 58 92 60Z"/>
+<path fill="#b6ffff" d="M63 123L78 78 81 96Z"/>
+<path fill="#517ff4" d="M49 105L42 88 58 104Z"/>
+<path fill="#1434a1" d="M63 123L55 92 72 107Z"/>
+<path fill="#03a7eb" d="M63 123L64 100 74 87Z"/>
+<path d="M39 44L63 9 46 55 33 82M64 118L80 80 94 66M36 85L52 89 61 110" stroke="#edffff" stroke-width="2" fill="none"/>
+<path fill="white" d="M64 25Q67 59 72 61L89 65 73 69Q67 70 63 98Q61 70 54 68L37 65 55 61Q62 58 64 25Z"/>
+</g>
+<path d="M64 4 99 52 94 85 64 124 31 83 29 56Z" fill="none" stroke="#10345f" stroke-width="4.4"/>
+</g>
+<path fill="#b79a84" stroke="#402e21" stroke-width="4.6" d="M274 287Q256 287 242 293L244 314Q258 318 274 316Z"/>
+<g transform="translate(236 303) rotate(-6) scale(0.82)" stroke="#402e21" stroke-width="5.2">
+<path fill="url(#darkFur)" d="M10 -16C4 -19 -5 -20 -11 -16C-18 -14 -19 -7 -15 -5C-21 -3 -21 6 -15 7C-19 11 -15 18 -8 17C-2 19 5 18 10 16C21 12 21 -11 10 -16Z"/>
+<path fill="none" stroke-width="3" d="M-15 -5Q-10 -7 -5 -5M-15 7Q-10 5 -5 6"/>
+</g>
+<g stroke="#402e21" stroke-width="5">
+<path fill="#917761" d="M389 327C411 299 447 259 467 284C483 305 452 365 398 381Z"/>
+<g fill="url(#darkFur)">
+<path d="M277 383Q255 394 257 402Q258 407 270 405Q277 411 285 409C298 410 303 401 310 396Z"/>
+<path d="M355 397Q344 407 352 412Q358 410 365 414Q374 419 384 412C392 412 399 414 402 409Q405 401 387 390Z"/>
+</g>
+<use href="#fur" fill="url(#coat)" stroke="none"/>
+<g clip-path="url(#silhouette)" stroke="none">
+<path fill="url(#cream)" d="M240 240Q271 227 282 219C292 212 332 217 340 224C351 232 346 238 355 243C371 253 363 262 349 269C329 280 325 295 341 311C365 335 377 370 342 394Q328 404 311 405L248 398Z"/>
+</g>
+<use href="#fur" fill="none"/>
+</g>
+<g fill="#37261b">
+<path d="M269 218C266 213 269 206 273 204Q273 209 274 210Q273 215 269 218Z"/>
+<path d="M326 220C326 214 331 212 336 214Q341 216 346 212Q345 216 340 217C344 224 339 229 334 229C330 229 326 225 326 220Z"/>
+<circle fill="#fff" cx="336" cy="220" r="2.25"/>
+</g>
+<path fill="url(#bill)" d="M232 241C239 233 253 230 265 222C275 215 278 202 294 202C309 202 316 213 322 222C328 232 344 235 349 241C353 246 351 251 344 251C326 251 311 263 293 263C279 263 266 254 244 255Q225 256 232 241Z"/>
+<path fill="#baa196" d="M233 246C250 238 268 247 284 251C306 258 323 241 349 245L347 249C325 249 313 261 293 261C276 261 262 251 235 253Z"/>
+<path fill="none" stroke="#3d2c21" stroke-width="4.7"
+d="M265 222C252 230 238 233 232 241C226 251 236 255 244 254C265 253 278 261 293 261C311 262 326 250 345 249"/>
+<path fill="none" stroke="#514036" stroke-width="2.6" d="M341 249C351 249 355 243 344 238"/>
+<g fill="#37271e">
+<ellipse cx="266" cy="229" rx="2.2" ry="1.8" transform="rotate(-35 266 229)"/>
+<ellipse cx="276" cy="231" rx="3" ry="1.8" transform="rotate(-15 276 231)"/>
+</g>
+<!-- Near paw on the lower edge, with one short crease for the arm. -->
+<path fill="#402e21" d="M262 335.7Q280 331 292 322Q283 337 262 340.3Z"/>
+<g transform="translate(250 348) rotate(-4) scale(0.92)" stroke="#402e21" stroke-width="5.2">
+<path fill="url(#darkFur)" d="M10 -16C4 -19 -5 -20 -11 -16C-18 -14 -19 -7 -15 -5C-21 -3 -21 6 -15 7C-19 11 -15 18 -8 17C-2 19 5 18 10 16C21 12 21 -11 10 -16Z"/>
+<path fill="none" stroke-width="3" d="M-15 -5Q-10 -7 -5 -5M-15 7Q-10 5 -5 6"/>
+</g></svg>

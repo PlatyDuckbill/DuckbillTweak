@@ -1,7 +1,9 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.Windowing;
 using DuckbillTweak.Plugin.Chat;
+using DuckbillTweak.Plugin.Shops;
 using T = DuckbillTweak.Plugin.UI.TextKey;
 
 namespace DuckbillTweak.Plugin.UI;
@@ -16,18 +18,35 @@ internal sealed class SettingsWindow : Window
     private readonly Action<uint, Vector2>? drawGameIcon;
     private readonly bool pvpAvailable, exchangeAvailable, positionalAvailable, foodAvailable;
     private readonly Func<FeatureStatuses?>? runtimeStatus;
+    private readonly Func<OwnershipExporter.Result> exportResult;
+    private readonly Action<string, ExportScope, int> export;
+    private readonly FileDialogManager exportDialog = new();
+    private int dialogSession;
+    private bool revealExport;
+    private OwnershipExporter.State lastExportState;
+    private static readonly (ExportScope Flag, T Label)[] ExportChoices =
+    [
+        (ExportScope.Registrations, T.OwnershipExportRegistrations),
+        (ExportScope.Inventory, T.OwnershipExportInventory),
+        (ExportScope.Appearance, T.OwnershipExportAppearance),
+        (ExportScope.Saddlebag, T.ChatItemCountSaddlebag),
+        (ExportScope.Retainers, T.ChatItemCountRetainers),
+    ];
     private bool showFood, showColors, showSocial, showCamera, showItemCount;
     private Vector3 colorDraft;
     public bool SaveFailed { get; set; }
 
     public SettingsWindow(Configuration config, Action<Action<Configuration>> change, Action showUpdates, Func<bool> unread,
         bool pvpAvailable, bool exchangeAvailable, bool positionalAvailable, bool foodAvailable, Action<uint, Vector2>? drawGameIcon = null,
-        Func<FeatureStatuses?>? runtimeStatus = null) : base("DuckbillTweak###DuckbillTweak.Settings")
+        Func<FeatureStatuses?>? runtimeStatus = null, Func<OwnershipExporter.Result>? exportResult = null,
+        Action<string, ExportScope, int>? export = null) : base("DuckbillTweak###DuckbillTweak.Settings")
     {
         this.config = config; this.change = change; this.showUpdates = showUpdates; this.unread = unread; this.drawGameIcon = drawGameIcon;
         this.pvpAvailable = pvpAvailable; this.exchangeAvailable = exchangeAvailable;
         this.positionalAvailable = positionalAvailable; this.foodAvailable = foodAvailable;
         this.runtimeStatus = runtimeStatus;
+        this.exportResult = exportResult ?? (() => new(OwnershipExporter.State.Idle));
+        this.export = export ?? ((_, _, _) => { });
         Size = new(720, 720); SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new() { MinimumSize = new(420, 400), MaximumSize = new(float.MaxValue) };
         Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
@@ -38,6 +57,7 @@ internal sealed class SettingsWindow : Window
     public override void PreDraw() => BgAlpha = GameThemeScope.Current?.Surface.W
         ?? GameThemePalette.For(ThemeScope.IsLight(config.Theme), config.ThemeBrightness, config.ThemeDepth, config.ThemeTransparency).Surface.W;
     public override void OnOpen() { if (unread()) showUpdates(); }
+    public override void OnClose() { exportDialog.Reset(); dialogSession = 0; revealExport = false; }
     public override void Draw()
     {
         var runtime = runtimeStatus?.Invoke();
@@ -93,11 +113,74 @@ internal sealed class SettingsWindow : Window
             if (showSocial) DetailGroup("EmoteDetails", MeasureSocialDetails, SocialSettings);
             Feature(T.EmoteStatus, T.EmoteStatusDescription, config.EmoteStatusIcons, v => change(c => c.EmoteStatusIcons = v));
             DrawStatus(Current(runtime?.EmoteStatus));
+            UiWidgets.MajorSection(T.CrystalShop);
+            Feature(T.OwnershipExport, T.OwnershipExportDescription, config.OwnershipExport, v =>
+            {
+                revealExport = v;
+                change(c => c.OwnershipExport = v);
+            });
+            if (config.OwnershipExport) DrawOwnershipExport();
         }
         ImGui.EndChild();
         var version = UiText.Get(T.Version, ReleaseHistory.CurrentVersion);
         ImGui.TextDisabled(version);
         if (SaveFailed) UiWidgets.Secondary(T.SaveFailed);
+        if (dialogSession != 0)
+        {
+            if (config.OwnershipExport && exportResult().Session == dialogSession) exportDialog.Draw();
+            else { exportDialog.Reset(); dialogSession = 0; }
+        }
+    }
+
+    private void DrawOwnershipExport()
+    {
+        var result = exportResult();
+        var scope = config.OwnershipExportScope & ExportScope.All;
+        ImGui.PushID("OwnershipExport");
+        ImGui.BeginDisabled(result.State == OwnershipExporter.State.Working);
+        UiWidgets.Heading(T.OwnershipExportScope);
+        foreach (var (flag, label) in ExportChoices)
+        {
+            var selected = scope.HasFlag(flag);
+            if (WrappedCheckbox(label, ref selected))
+                change(c => c.OwnershipExportScope = selected ? c.OwnershipExportScope | flag : c.OwnershipExportScope & ~flag);
+        }
+        UiWidgets.Secondary(T.OwnershipExportRecords);
+        if (scope == ExportScope.None) UiWidgets.Secondary(T.OwnershipExportSelect);
+        ImGui.Spacing();
+        ImGui.BeginDisabled(scope == ExportScope.None || result.Session == 0);
+        if (GameThemeChrome.Button(UiText.Get(T.OwnershipExportSave), new(-1, 0)))
+        {
+            dialogSession = result.Session;
+            exportDialog.SaveFileDialog(UiText.Get(T.OwnershipExportSave), ".json", "duckbill-ownership", ".json",
+                (accepted, path) =>
+                {
+                    dialogSession = 0;
+                    if (accepted) export(path, scope, result.Session);
+                });
+        }
+        ImGui.EndDisabled();
+        ImGui.EndDisabled();
+        ImGui.PopID();
+        var buttonVisible = ImGui.IsItemVisible();
+        switch (result.State)
+        {
+            case OwnershipExporter.State.Working: UiWidgets.Secondary(T.OwnershipExportWorking); break;
+            case OwnershipExporter.State.Unavailable: UiWidgets.Secondary(T.OwnershipExportUnavailable); break;
+            case OwnershipExporter.State.Cancelled: UiWidgets.Secondary(T.OwnershipExportCancelled); break;
+            case OwnershipExporter.State.Empty: UiWidgets.Secondary(T.OwnershipExportEmpty); break;
+            case OwnershipExporter.State.Failed: UiWidgets.Secondary(T.OwnershipExportFailed); break;
+            case OwnershipExporter.State.Saved:
+                ImGui.TextWrapped(UiText.Get(T.OwnershipExportSaved, result.Count, result.Path));
+                break;
+        }
+        if (result.State is OwnershipExporter.State.Saved or OwnershipExporter.State.Empty && result.Incomplete != ExportScope.None)
+            UiWidgets.Secondary(T.OwnershipExportIncomplete, string.Join(", ", ExportChoices
+                .Where(choice => result.Incomplete.HasFlag(choice.Flag)).Select(choice => UiText.Get(choice.Label))));
+        if (revealExport || (buttonVisible && result.State != lastExportState && result.State is not OwnershipExporter.State.Ready))
+            ImGui.SetScrollHereY(1);
+        revealExport = false;
+        lastExportState = result.State;
     }
 
     private static void DrawStatus(FeatureStatus? status)
@@ -192,7 +275,7 @@ internal sealed class SettingsWindow : Window
         UiWidgets.Secondary(T.ChatItemCountScope);
         var scope = config.ChatItemCountScope & ChatItemCountScope.All;
         var all = scope == ChatItemCountScope.All;
-        if (ItemCountCheckbox(T.ChatItemCountAll, ref all))
+        if (WrappedCheckbox(T.ChatItemCountAll, ref all))
             change(c => c.ChatItemCountScope = all ? ChatItemCountScope.All : ChatItemCountScope.None);
         Scope(T.ChatItemCountBags, ChatItemCountScope.Bags);
         Scope(T.ChatItemCountEquipment, ChatItemCountScope.Equipment);
@@ -203,11 +286,11 @@ internal sealed class SettingsWindow : Window
         void Scope(T text, ChatItemCountScope flag)
         {
             var selected = scope.HasFlag(flag);
-            if (ItemCountCheckbox(text, ref selected))
+            if (WrappedCheckbox(text, ref selected))
                 change(c => c.ChatItemCountScope = selected ? c.ChatItemCountScope | flag : c.ChatItemCountScope & ~flag);
         }
     }
-    private static bool ItemCountCheckbox(T text, ref bool selected)
+    private static bool WrappedCheckbox(T text, ref bool selected)
     {
         var changed = ImGui.Checkbox("###" + text, ref selected);
         ImGui.SameLine(); ImGui.BeginGroup(); ImGui.TextWrapped(UiText.Get(text)); ImGui.EndGroup();

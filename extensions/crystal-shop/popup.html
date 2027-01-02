@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <title>크리스탈샵 보유 목록</title>
+    <link rel="stylesheet" href="manage.css">
+    <script src="catalog.js" defer></script>
+    <script src="ownership.js" defer></script>
+    <script src="ui.js" defer></script>
+    <script src="popup.js" defer></script>
+</head>
+<body class="popup">
+    <header><img src="icons/mascot.svg" alt=""><h1>크리스탈샵<span>보유 목록</span></h1></header>
+    <main>
+    <div class="score"><b id="owned-count">0</b><span id="owned-total"></span></div>
+    <progress id="owned-bar" max="1" value="0" aria-label="보유한 상품 비율"></progress>
+    <select id="profile" aria-label="캐릭터 목록"></select>
+    <h2 id="display-title">상점 표시 방식</h2>
+    <div class="modes" role="group" aria-labelledby="display-title">
+        <button data-mode="mark">보유 표시</button>
+        <button data-mode="hide">보유 숨김</button>
+        <button data-mode="off">끄기</button>
+    </div>
+    <p id="error" role="alert"></p>
+    <div id="stale" role="alert" hidden>
+        <span>확장 파일이 새로 바뀌었습니다. 다시 불러와야 설정이 저장됩니다.</span>
+        <button id="reload">확장 다시 불러오기</button>
+    </div>
+    <button id="manage" class="primary">보유 목록 관리</button>
+    </main>
+</body>
+</html>

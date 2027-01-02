@@ -1,0 +1,76 @@
+.dbtw-shop-filtered-card.dbtw-shop-hidden { display: var(--dbtw-card-display) !important; }
+.dbtw-shop-filtered-card.dbtw-shop-checking > a { visibility: visible; }
+.dbtw-shop-filtered-card.dbtw-shop-checking::after { content: none; }
+.dbtw-shop-filtered-card > .dbtw-shop-badge { display: none; }
+.dbtw-shop-filtered-card.dbtw-shop-owned-hidden,
+.dbtw-shop-owned-hidden { display: none !important; }
+
+.dbtw-shop-pending { position: relative; }
+.dbtw-shop-filtered-card.dbtw-shop-pending > a,
+.dbtw-shop-pending > a { visibility: hidden; }
+.dbtw-shop-filtered-card.dbtw-shop-pending::after,
+.dbtw-shop-pending::after {
+    content: "보유 확인 중";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: #f5f5f6;
+    color: #55595f;
+    font: 600 13px/1.5 system-ui, sans-serif;
+    pointer-events: none;
+}
+
+.dbtw-shop-bundle-badge, .dbtw-shop-owned-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 5px 0;
+    padding: 1px 7px;
+    border-radius: 3px;
+    background: #5b2be0;
+    color: #fff;
+    font: 600 13px/1.5 system-ui, "Malgun Gothic", sans-serif;
+}
+.dbtw-shop-owned-badge::before { content: "✓"; }
+.dbtw-shop-bundle-badge { background: #e8e9eb; color: #484c52; cursor: help; }
+.dbtw-shop-owned-badge[aria-label] { cursor: help; }
+.dbtw-shop-owned-badge.dbtw-shop-partial { background: #ffebc8; color: #754500; }
+.dbtw-shop-owned-badge.dbtw-shop-partial::before { content: none; }
+
+.dbtw-shop-detail {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 9999;
+    max-width: min(350px, calc(100vw - 36px));
+    border: 1px solid #8c9198;
+    border-radius: 4px;
+    background: #fff;
+    color: #1f2124;
+    box-shadow: 0 2px 8px #0003;
+    font: 14px/1.55 system-ui, "Malgun Gothic", sans-serif;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.dbtw-shop-detail summary {
+    padding: 9px 14px; cursor: pointer; background: #f0f1f3; font-weight: 600;
+}
+.dbtw-shop-detail > div { width: min(300px, calc(100vw - 38px)); max-height: 60vh; overflow: auto; padding: 12px 14px 14px; box-sizing: border-box; }
+.dbtw-shop-detail strong { display: block; margin-bottom: 12px; color: inherit; font: inherit; font-weight: bold; }
+.dbtw-shop-detail label { display: flex; align-items: center; gap: 9px; cursor: pointer; font: inherit; padding: 5px 0; }
+.dbtw-shop-detail label input { flex: none; }
+.dbtw-shop-detail small { color: #62666d; font-size: 12px; }
+.dbtw-shop-detail small:empty { display: none; }
+.dbtw-shop-detail label small { margin-left: auto; white-space: nowrap; }
+.dbtw-shop-detail label:has(:checked) small { color: #5b2be0; }
+.dbtw-shop-detail input[type=checkbox] { position: static; opacity: 1; appearance: auto; width: 16px; height: 16px; margin: 0; accent-color: #5b2be0; }
+.dbtw-shop-detail button {
+    display: block; width: 100%; height: auto; cursor: pointer; margin: 10px 0 0; padding: 8px;
+    background: #fff; border: 1px solid #a9adb3; border-radius: 3px; color: inherit; font: inherit;
+}
+.dbtw-shop-detail button[hidden] { display: none; }
+.dbtw-shop-detail button:first-of-type { margin: 0 0 10px; }
+.dbtw-shop-detail button:hover { background: #f0f1f3; }
+.dbtw-shop-detail p { color: #aa3030; }
+.dbtw-shop-detail p:empty { display: none; }

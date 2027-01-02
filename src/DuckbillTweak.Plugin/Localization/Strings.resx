@@ -165,4 +165,21 @@ Results may reveal hidden achievement descriptions.</value></data>
   <data name="AchievementIncomplete" xml:space="preserve"><value>Incomplete</value></data>
   <data name="AchievementCompletionUnknown" xml:space="preserve"><value>Completion unknown</value></data>
   <data name="AchievementSearchPoints" xml:space="preserve"><value>{0} achievement points</value></data>
+  <data name="OwnershipExport" xml:space="preserve"><value>Export owned items</value></data>
+  <data name="OwnershipExportDescription" xml:space="preserve"><value>Save confirmed items and unlocks for the current character as a Crystal Shop extension JSON file.</value></data>
+  <data name="OwnershipExportSave" xml:space="preserve"><value>Save ownership JSON</value></data>
+  <data name="OwnershipExportWorking" xml:space="preserve"><value>Reading owned items and unlocks.</value></data>
+  <data name="OwnershipExportUnavailable" xml:space="preserve"><value>Log in to a character and try again.</value></data>
+  <data name="OwnershipExportCancelled" xml:space="preserve"><value>Export stopped because the character or area changed.</value></data>
+  <data name="OwnershipExportFailed" xml:space="preserve"><value>Export failed. Check the destination or game state and try again.</value></data>
+  <data name="OwnershipExportSaved" xml:space="preserve"><value>Saved {0:N0} items · {1}</value></data>
+  <data name="OwnershipExportRecords" xml:space="preserve"><value>Saddlebags and retainers use Allagan Tools records, which may be out of date.</value></data>
+  <data name="CrystalShop" xml:space="preserve"><value>Crystal Shop</value></data>
+  <data name="OwnershipExportScope" xml:space="preserve"><value>Include in export</value></data>
+  <data name="OwnershipExportRegistrations" xml:space="preserve"><value>Unlocked collectibles (emotes, mounts, etc.)</value></data>
+  <data name="OwnershipExportInventory" xml:space="preserve"><value>Inventory, equipped gear, Armoury Chest and currencies</value></data>
+  <data name="OwnershipExportAppearance" xml:space="preserve"><value>Glamour Dresser and Armoire</value></data>
+  <data name="OwnershipExportSelect" xml:space="preserve"><value>Select at least one source to export.</value></data>
+  <data name="OwnershipExportEmpty" xml:space="preserve"><value>No confirmed items. No file was written.</value></data>
+  <data name="OwnershipExportIncomplete" xml:space="preserve"><value>Partially or fully unavailable · {0}</value></data>
 </root>

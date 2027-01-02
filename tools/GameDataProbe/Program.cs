@@ -6,6 +6,8 @@ using DuckbillTweak.Core.Shops;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
+using System.IO.Compression;
+using System.Text;
 using Lumina.Data.Files;
 using DuckbillTweak.Plugin.Native;
 
@@ -170,7 +172,7 @@ if (args.Length >= 2 && args[0] == "resources")
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("GameDataProbe <sqpack path> logs|shops|audit|kornago-audit|positional-actions [loose|dump <job|from-to>]\nGameDataProbe <sqpack path> items|npc <name>\nGameDataProbe resources <plugin DLL path> [currency json path]");
+    Console.Error.WriteLine("GameDataProbe <sqpack path> logs|shops|audit|kornago-audit|positional-actions [loose|dump <job|from-to>]\nGameDataProbe <sqpack path> items|npc <name>\nGameDataProbe <sqpack path> crystal-item-index <output.json.gz>\nGameDataProbe resources <plugin DLL path> [currency json path]");
     return 1;
 }
 using var game = new GameData(args[0], new LuminaOptions { DefaultExcelLanguage = Language.Korean });
@@ -294,6 +296,28 @@ else if (args[1] == "items" && args.Length >= 3)
         Console.WriteLine($"Item={item.RowId}; Name={item.Name.ExtractText()}; Category={item.ItemUICategory.RowId}/{item.ItemUICategory.ValueNullable?.Name.ExtractText()}; Search={item.ItemSearchCategory.RowId}/{item.ItemSearchCategory.ValueNullable?.Name.ExtractText()}; Action={item.ItemAction.RowId}/{item.ItemAction.ValueNullable?.Action.RowId}; ActionData={string.Join(',', item.ItemAction.ValueNullable?.Data.ToArray() ?? [])}; Additional={item.AdditionalData.RowType?.Name}/{item.AdditionalData.RowId}; Equip={item.EquipSlotCategory.RowId}");
         if (args.Length > 3 && args[3] == "description") Console.WriteLine(item.Description.ExtractText());
     }
+}
+else if (args[1] == "crystal-item-index" && args.Length == 3)
+{
+    var allNames = game.GetExcelSheet<Item>()!.Where(item => item.RowId != 0 && !item.Name.IsEmpty)
+        .GroupBy(item => item.Name.ExtractText().Trim().Normalize(), StringComparer.Ordinal);
+    var entries = new SortedDictionary<string, uint>(StringComparer.Ordinal);
+    var ambiguous = new HashSet<string>(StringComparer.Ordinal);
+    foreach (var group in allNames)
+    {
+        if (group.Key.Length == 0 || group.Skip(1).Any()) continue;
+        var item = group.First();
+        var action = item.ItemAction.ValueNullable?.Action.RowId ?? 0;
+        if (item.EquipSlotCategory.RowId == 0 && !ShopItemPolicy.IsCollectionAction(action) &&
+            !item.AdditionalData.Is<Orchestrion>()) continue;
+        var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(group.Key)).AsSpan(0, 16));
+        if (!entries.TryAdd(digest, item.RowId)) ambiguous.Add(digest);
+    }
+    foreach (var digest in ambiguous) entries.Remove(digest);
+    using var file = File.Create(args[2]);
+    using var compressed = new GZipStream(file, CompressionLevel.SmallestSize);
+    JsonSerializer.Serialize(compressed, entries);
+    Console.WriteLine($"CrystalItemIndex={entries.Count}; AmbiguousDigests={ambiguous.Count}");
 }
 else if (args[1] == "exchange-observed" && args.Length >= 4)
 {

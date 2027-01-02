@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Duckbill 크리스탈샵 보유 목록",
+  "version": "0.3.1",
+  "description": "파이널판타지14 한국 크리스탈샵에서 캐릭터별로 보유 상품을 표시하거나 숨기고, 세트 구성품을 관리하는 비공식 확장 프로그램입니다.",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["https://www.ff14.co.kr/shop*", "https://ff14.game.daum.net/shop*"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "크리스탈샵 보유 목록",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "24": "icons/24.png", "32": "icons/32.png", "48": "icons/48.png" }
+  },
+  "options_page": "manage.html",
+  "content_scripts": [{
+    "matches": ["https://www.ff14.co.kr/shop/item/*"],
+    "js": ["pagination.js"],
+    "world": "MAIN",
+    "run_at": "document_end"
+  }, {
+    "matches": ["https://www.ff14.co.kr/shop*", "https://ff14.game.daum.net/shop*"],
+    "js": ["catalog.js", "ownership.js", "catalog-page.js", "shop.js"],
+    "css": ["shop.css"],
+    "run_at": "document_end"
+  }]
+}
